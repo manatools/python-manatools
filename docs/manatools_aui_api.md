@@ -336,11 +336,57 @@ ev = dialog.waitForEvent(timeout_millisec: int = 0) -> YEvent
 
 Blocks until an event is available. If `timeout_millisec > 0` a `YTimeoutEvent` is delivered after the interval. In GTK and Qt the call runs a nested event-loop iteration so other windows remain responsive.
 
+Events are queued per dialog, in FIFO order:
+
+- an event already queued is returned at once, one per call, oldest first;
+- a timeout is reported only when nothing else happened;
+- input made while the application is busy between two calls is not lost: it
+  arrives at the next call;
+- events from widgets that were disabled (or whose container was disabled), or
+  removed from the dialog (e.g. by `ReplacePoint.deleteChildren()`), by the
+  time they are delivered are dropped; so are menu events for an item that was
+  disabled meanwhile.  Disabling a button at the start of a slow handler is
+  therefore enough to ignore a second click made in the same loop pass;
+- changes made from code (`setValue()`, `selectItem()`, ...) post nothing,
+  even on widgets whose toolkit signals fire for them: on Qt, GTK and NCurses
+  only events posted while the dialog dispatches toolkit input (inside
+  `waitForEvent()` or `pollEvent()`) are kept.  Input dispatched by the
+  application itself outside these calls (e.g. its own
+  `QApplication.processEvents()`) is not delivered;
+- each dialog has its own queue: events for the main dialog made while a popup
+  runs its own loop stay queued for the main dialog.  At most 256 events are
+  kept; beyond that the oldest are dropped with a warning.
+
 ```python
 ev = dialog.pollEvent() -> YEvent | None
 ```
 
-Non-blocking variant; returns `None` immediately if no event is pending (not all backends guarantee full support).
+Non-blocking variant: processes pending toolkit events once and returns the oldest queued event, or `None`. It never starts a nested loop and never returns a `YTimeoutEvent` unless one was queued by `wakeUp()`. Useful inside a long redraw to check for user input and stop early.
+
+```python
+dialog.wakeUp() -> None
+```
+
+Asks the dialog's event loop to return a `YTimeoutEvent` now. It is the only
+dialog method that may be called **from any thread**; it is meant for worker
+threads, D-Bus or network callbacks that have put something in the
+application's own queue and want the GUI thread to look at it.
+
+- If no event is queued, the running `waitForEvent()` returns a
+  `YTimeoutEvent` immediately; if no wait is running, the next
+  `waitForEvent()` (or `pollEvent()`) returns it at once.
+- If an event is already queued, it does nothing: that event is returned
+  first and the application gets its chance on the next timeout or wake.
+- Several calls before the next wait coalesce into **one** `YTimeoutEvent`.
+- On a dialog that is not open (destroyed, or not opened yet) it is a no-op
+  and never raises.
+- It reuses `YTimeoutEvent` on purpose: loops that already do "on timeout,
+  check the backend queue" work unchanged, they only stop needing a short
+  timeout.
+
+Everything else, including posting events and touching widgets, belongs to
+the GUI thread. Application data never travels through the dialog: it stays
+in the application's queue, `wakeUp()` only says "look at it".
 
 ### Typical event loop pattern
 
@@ -355,6 +401,224 @@ while True:
             break
 dlg.destroy()
 ```
+
+### Waking the loop from another thread
+
+The basic pattern: the producer puts its data in a thread-safe queue and
+wakes the dialog; the GUI thread drains the queue on `TimeoutEvent`.
+
+```python
+import queue, threading
+
+backend_queue = queue.SimpleQueue()
+
+def worker():                            # any thread
+    for item in produce():
+        backend_queue.put(item)
+        dlg.wakeUp()
+
+threading.Thread(target=worker, daemon=True).start()
+
+while True:
+    ev = dlg.waitForEvent()              # no timeout: no polling
+    et = ev.eventType()
+    if et == YEventType.CancelEvent:
+        break
+    if et == YEventType.TimeoutEvent:
+        while True:                      # drain everything, see below
+            try:
+                item = backend_queue.get_nowait()
+            except queue.Empty:
+                break
+            handle(item)
+    elif et == YEventType.WidgetEvent:
+        ...
+```
+
+Rules that follow from the coalescing:
+
+- **Drain the whole queue on each wake**, or wake again when items are left.
+  Ten `put()`/`wakeUp()` pairs may produce a single `TimeoutEvent`; a loop
+  that takes one item per timeout would leave nine waiting.  If the queue is
+  deliberately drained a few items at a time (to keep the UI responsive),
+  re-arm the wake yourself:
+
+  ```python
+  drain(backend_queue, max_items=20)
+  if not backend_queue.empty():
+      dlg.wakeUp()                       # come back for the rest
+  ```
+
+- **Wake the dialog whose loop is running.** `wakeUp()` targets one dialog.
+  If the application waits on a popup (a progress or transaction dialog) and
+  the producer does not know which one is current, wake all of them: waking
+  a dialog that is not open is a no-op, and a wake for an open dialog that is
+  not waiting is kept for its next `waitForEvent()`.
+
+  ```python
+  def notify():                          # producer side
+      for d in (main_dialog, progress_dialog):
+          if d is not None:
+              d.wakeUp()
+  ```
+
+- **A timeout is still a timeout.** The application cannot tell a wake from a
+  real timeout and should not need to: on `TimeoutEvent` it checks its
+  queues and its timers.  Keep a timeout only for work that is genuinely
+  periodic (auto refresh, retry deadlines).
+
+#### Migrating a polling loop
+
+Applications written before `wakeUp()` poll with a short timeout so that a
+backend queue is noticed quickly.  Three common shapes, and how they change.
+
+**A front end driving a D-Bus service**, whose client puts every reply and
+signal in a queue and whose loop polls fast while busy:
+
+```python
+# before
+def _event_loop_timeout(self):
+    return 20 if self._status in BUSY_STATES else 200
+
+while self.running:
+    dialog = self._progress_dialog or self.dialog
+    event = dialog.waitForEvent(self._event_loop_timeout())
+    if event.eventType() == YEventType.TimeoutEvent:
+        self._manage_backend_events()      # get_nowait() up to N items
+    ...
+```
+
+```python
+# after: the D-Bus client wakes the dialogs on every put
+class BackendClient:
+    def __init__(self, wake):
+        self.eventQueue = queue.SimpleQueue()
+        self._wake = wake                  # callable, safe from any thread
+
+    def _post(self, event, value):         # called from D-Bus callbacks
+        self.eventQueue.put({'event': event, 'value': value})
+        self._wake()
+
+def _wake_dialogs(self):                   # passed as `wake`
+    for d in (self.dialog, self._progress_dialog):
+        if d is not None:
+            d.wakeUp()
+
+while self.running:
+    dialog = self._progress_dialog or self.dialog
+    event = dialog.waitForEvent()          # was 20/200 ms
+    if event.eventType() == YEventType.TimeoutEvent:
+        self._manage_backend_events()
+        if not self.backend.eventQueue.empty():
+            dialog.wakeUp()                # drained only N items: continue
+    ...
+```
+
+**A `BaseDialog` application** that drains a service-signal queue in
+`doSomethingIntoLoop()` (called after every event), with a timeout so that
+the drain also runs when the user does nothing:
+
+```python
+# before
+class MainDialog(BaseDialog):
+    def __init__(self):
+        BaseDialog.__init__(self, "Tool", "icon", DialogType.MAIN, 80, 10)
+        self.timeout = 100                 # poll the queue 10 times a second
+        self.serviceQueue = SimpleQueue()
+
+    def on_service_signal(self, name, value):   # D-Bus signal handler
+        self.serviceQueue.put({'event': name, 'value': value})
+
+    def doSomethingIntoLoop(self):
+        count_max = 20 if self._reloading else 1
+        ...                                # get_nowait() up to count_max
+```
+
+```python
+# after
+class MainDialog(BaseDialog):
+    def __init__(self):
+        BaseDialog.__init__(self, "Tool", "icon", DialogType.MAIN, 80, 10)
+        self.timeout = 0                   # wait for input or a wake
+        self.serviceQueue = SimpleQueue()
+
+    def on_service_signal(self, name, value):
+        self.serviceQueue.put({'event': name, 'value': value})
+        self.dialog.wakeUp()
+
+    def doSomethingIntoLoop(self):
+        count_max = 20 if self._reloading else 1
+        ...                                # unchanged
+        if not self.serviceQueue.empty():
+            self.dialog.wakeUp()           # more left: next tick at once
+```
+
+`BaseDialog` needs no change: it already maps `TimeoutEvent` to the timeout
+handler and calls `doSomethingIntoLoop()` after every event, wakes included.
+
+**An application with a background worker** (a sync, a download) that sets a
+flag when done, polled on every timeout:
+
+```python
+# before
+def run_worker(self):
+    def work():
+        self.result = self.sync()
+        self.done.set()
+    threading.Thread(target=work, daemon=True).start()
+
+while True:
+    ev = self.dlg.waitForEvent(500)        # notice `done` within 500 ms
+    if ev.eventType() == YEventType.TimeoutEvent and self.done.is_set():
+        self.done.clear()
+        self.show_result(self.result)
+    ...
+```
+
+```python
+# after
+def run_worker(self):
+    def work():
+        self.result = self.sync()
+        self.done.set()
+        self.dlg.wakeUp()                  # result shown at once
+    threading.Thread(target=work, daemon=True).start()
+
+while True:
+    # keep a long timeout only for periodic work (e.g. auto sync every
+    # few minutes); worker completion no longer depends on it
+    ev = self.dlg.waitForEvent(60000)
+    if ev.eventType() == YEventType.TimeoutEvent:
+        if self.done.is_set():
+            self.done.clear()
+            self.show_result(self.result)
+        self.run_periodic_tasks()
+    ...
+```
+
+A progress report from the worker works the same way: put the progress in
+the queue (or a variable guarded by a lock) and call `wakeUp()`; the GUI
+thread updates the widgets.  Never call widget methods from the worker.
+
+#### Checking for input during long work
+
+`pollEvent()` lets a long GUI-thread job (refilling a big table, redrawing a
+message list) notice user input and stop early:
+
+```python
+def fill_list(self, rows):
+    for i, row in enumerate(rows):
+        self.list.addItem(make_item(row))
+        if i % 200 == 0:
+            ev = self.dlg.pollEvent()
+            if ev is not None:
+                self.pending_event = ev    # handle it after the refill,
+                break                      # or defer the rest to the next tick
+```
+
+Events returned by `pollEvent()` are removed from the queue: keep the event
+and handle it, or it is lost.  Without `pollEvent()` the input is not lost
+either: it stays queued and the next `waitForEvent()` returns it.
 
 ---
 

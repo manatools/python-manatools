@@ -1,6 +1,12 @@
 Python-manatools
 ================
 0.99.4
+   - Qt, GTK, ncurses: events posted while the application is busy, or several in one loop
+     pass, are no longer lost; waitForEvent() returns them in order. Events from widgets
+     disabled or removed meanwhile are dropped.
+   - New YDialog.wakeUp(), callable from any thread.
+   - YDialog.pollEvent() implemented on all backends.
+   - Fixed GTK Tree posting SelectionChanged on programmatic selection.
    - Fixed issue #11: Qt backend - pressing ESC in Find Packages no longer leaves the main window
      permanently inactive.
    - Added web backend (Matteo Pasotti)
