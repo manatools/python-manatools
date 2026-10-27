@@ -381,10 +381,12 @@ class YTreeGtk(YSelectionWidget):
 
     def _rebuildTree(self):
         """Flatten visible items according to _is_open and populate the ListBox."""
-        _suppress_selection_handler = True
         if self._backend_widget is None or self._listbox is None:
             #self._create_backend_widget()
             return
+        # removing the selected row emits row-selected: keep it silent
+        was_suppressed = self._suppress_selection_handler
+        self._suppress_selection_handler = True
         try:
             # clear listbox rows robustly: repeatedly remove first child until none remain
             try:
@@ -570,7 +572,7 @@ class YTreeGtk(YSelectionWidget):
                 self._suppress_selection_handler = False
         except Exception:
             pass
-        _suppress_selection_handler = False
+        self._suppress_selection_handler = was_suppressed
 
     def _row_is_selected(self, r):
         """Robust helper to detect whether a ListBoxRow is selected."""
@@ -912,11 +914,13 @@ class YTreeGtk(YSelectionWidget):
                     pass
 
             # store logical selection
+            previous_ids = getattr(self, '_last_selected_ids', set())
             self._selected_items = list(cur_selected_items)
             self._last_selected_ids = set(id(i) for i in self._selected_items)
 
-            # notify immediate mode
-            if self._immediate and self.notify():
+            # notify immediate mode; GTK re-emits row-selected for a row that
+            # a rebuild already selected programmatically: that is no change
+            if self._immediate and self.notify() and self._last_selected_ids != previous_ids:
                 try:
                     dlg = self.findDialog()
                     if dlg:
