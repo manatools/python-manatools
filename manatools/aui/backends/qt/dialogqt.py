@@ -23,6 +23,7 @@ from ...yui_common import (
     YEvent,
     YCancelEvent,
     YTimeoutEvent,
+    YDialogEventQueue,
 )
 from .commonqt import _resolve_icon
 from ... import yui as yui_mod
@@ -30,19 +31,40 @@ import os
 import logging
 import signal
 import fcntl
+import time
 
-class YDialogQt(YSingleChildContainerWidget):
+
+class _YDialogWakeRelay(QtCore.QObject):
+    """Carries YDialogQt.wakeUp() from any thread to the GUI thread."""
+    wake = QtCore.Signal()
+
+    def __init__(self, dialog):
+        super().__init__()
+        self._dialog = dialog
+        # Queued: the slot always runs on the thread that created the relay.
+        self.wake.connect(self._on_wake, QtCore.Qt.ConnectionType.QueuedConnection)
+
+    @QtCore.Slot()
+    def _on_wake(self):
+        dialog = self._dialog
+        if dialog is not None and dialog._deliver_wake():
+            dialog._quit_event_loop()
+
+
+class YDialogQt(YDialogEventQueue, YSingleChildContainerWidget):
     """Qt6 main window wrapper that manages dialog state and default buttons."""
     _open_dialogs = []
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
+        self._init_event_queue()
         super().__init__()
         self._dialog_type = dialog_type
         self._color_mode = color_mode
         self._is_open = False
         self._qwidget = None
-        self._event_result = None
         self._qt_event_loop = None
+        # created here so that it lives on the GUI thread
+        self._wake_relay = _YDialogWakeRelay(self)
         # SIGINT handling state
         self._sigint_r = None
         self._sigint_w = None
@@ -90,6 +112,8 @@ class YDialogQt(YSingleChildContainerWidget):
             # Center popup over the parent dialog (X11 only; on Wayland move() is a no-op).
             if self._dialog_type == YDialogType.YPopupDialog:
                 self._center_over_parent()
+        # accept events only now: building and showing the window is not user input
+        self._open_event_queue()
 
     def _center_over_parent(self):
         """Move this popup so it is centered above the parent dialog window.
@@ -149,6 +173,7 @@ class YDialogQt(YSingleChildContainerWidget):
 
     def destroy(self, doThrow=True):
         self._clear_default_button()
+        self._close_event_queue()
         if self._qwidget:
             widget = self._qwidget
             self._qwidget = None
@@ -512,15 +537,32 @@ class YDialogQt(YSingleChildContainerWidget):
             pass
     
     def _post_event(self, event):
-        """Internal: post an event to this dialog and quit local event loop if running."""
-        self._event_result = event
-        if self._qt_event_loop is not None and self._qt_event_loop.isRunning():
-            self._qt_event_loop.quit()
+        """Internal: queue an event and quit the local event loop if running.
+
+        GUI thread only; other threads use wakeUp().
+        """
+        if self._queue_event(event):
+            self._quit_event_loop()
+
+    def _quit_event_loop(self):
+        loop = self._qt_event_loop
+        if loop is not None and loop.isRunning():
+            loop.quit()
+
+    def _process_pending_events(self):
+        app = QtWidgets.QApplication.instance()
+        if app:
+            app.processEvents()
 
     def waitForEvent(self, timeout_millisec=0):
         """
         Ensure dialog is finalized/open, then run a nested Qt QEventLoop until an
         event is posted or timeout occurs. Returns a YEvent (YWidgetEvent, YTimeoutEvent, ...).
+
+        Events are queued per dialog: an event already pending (for instance
+        input made while the application was busy) is returned at once, one
+        per call, oldest first.  A timeout is reported only if nothing else
+        happened.
 
         If the application called open() previously this will just block until an event.
         If open() was not called, it will finalize and show the dialog here (so creation
@@ -530,22 +572,46 @@ class YDialogQt(YSingleChildContainerWidget):
         if not self._qwidget:
             self.open()
 
-        # give Qt a chance to process pending show/layout events
-        app = QtWidgets.QApplication.instance()
-        if app:
-            app.processEvents()
+        deadline = None
+        if timeout_millisec and timeout_millisec > 0:
+            deadline = time.monotonic() + timeout_millisec / 1000.0
 
-        self._event_result = None
+        with self._dispatching():
+            while True:
+                # give Qt a chance to process pending show/layout events; input
+                # queued while the application was busy is posted here
+                self._process_pending_events()
+                ev = self._pop_event()
+                if ev is not None:
+                    return ev
+
+                remaining = None
+                if deadline is not None:
+                    remaining = int((deadline - time.monotonic()) * 1000)
+                    if remaining <= 0:
+                        return YTimeoutEvent()
+
+                self._run_event_loop(remaining)
+
+                ev = self._pop_event()
+                if ev is not None:
+                    return ev
+                if not self._events_dropped:
+                    return YEvent()
+                # the loop was woken only by stale events: keep waiting
+
+    def _run_event_loop(self, timeout_millisec):
+        """Run a nested QEventLoop until an event is posted or the timeout expires."""
         loop = QtCore.QEventLoop()
         self._qt_event_loop = loop
 
         timer = None
-        if timeout_millisec and timeout_millisec > 0:
+        if timeout_millisec is not None:
             timer = QtCore.QTimer()
             timer.setSingleShot(True)
             def on_timeout():
-                # post timeout event and quit
-                self._event_result = YTimeoutEvent()
+                # a timeout never displaces an event posted in the same pass
+                self._queue_timeout_if_idle()
                 if loop.isRunning():
                     loop.quit()
             timer.timeout.connect(on_timeout)
@@ -563,7 +629,40 @@ class YDialogQt(YSingleChildContainerWidget):
         # teardown SIGINT notifier and restore previous wakeup fd
         self._teardown_sigint_notifier()
         self._qt_event_loop = None
-        return self._event_result if self._event_result is not None else YEvent()
+
+    def pollEvent(self):
+        """
+        Process pending Qt events once and return the oldest queued event, or
+        None.  Never blocks.
+        """
+        if not self._qwidget:
+            self.open()
+        with self._dispatching():
+            self._process_pending_events()
+        return self._pop_event()
+
+    def wakeUp(self):
+        """
+        Wake the event loop: the running waitForEvent() returns a
+        YTimeoutEvent now, or, if no wait is running, the next
+        waitForEvent()/pollEvent() returns one at once.
+
+        - Safe to call from any thread: it is the only such dialog method.
+          Typical use: a worker or D-Bus callback puts data in the
+          application's own queue, then calls wakeUp(); the GUI thread
+          drains that queue on TimeoutEvent.
+        - Does nothing if another event is already queued: that event comes
+          first.
+        - Several calls before the next wait coalesce into one YTimeoutEvent,
+          so drain the whole application queue on each timeout (or call
+          wakeUp() again if items are left).
+        - No-op, never raises, on a dialog that is not open.
+        """
+        try:
+            if self._request_wake():
+                self._wake_relay.wake.emit()
+        except Exception:
+            self._logger.debug("wakeUp failed", exc_info=True)
 
     def _setup_sigint_notifier(self, loop):
         """Install a wakeup fd and QSocketNotifier to gracefully quit on Ctrl-C."""

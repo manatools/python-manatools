@@ -17,6 +17,7 @@ from gi.repository import Gtk, Gdk, GObject, GdkPixbuf, GLib
 import cairo
 import threading
 import os
+import time
 import logging
 from ...yui_common import *
 from ... import yui as yui_mod
@@ -52,17 +53,17 @@ class _YDialogMeasureWindow(Gtk.Window):
             return (0, 0, -1, -1)
 
 
-class YDialogGtk(YSingleChildContainerWidget):
+class YDialogGtk(YDialogEventQueue, YSingleChildContainerWidget):
     """Gtk4 dialog window with nested-loop event handling and default button support."""
     _open_dialogs = []
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
+        self._init_event_queue()
         super().__init__()
         self._dialog_type = dialog_type
         self._color_mode = color_mode
         self._is_open = False
         self._window = None
-        self._event_result = None
         self._glib_loop = None
         self._default_button = None
         self._default_key_controller = None
@@ -103,12 +104,16 @@ class YDialogGtk(YSingleChildContainerWidget):
                 except Exception:
                     pass
             self._is_open = True
+        # accept events only now: presenting the window auto-selects the first
+        # row of list boxes, which is not user input
+        self._open_event_queue()
     
     def isOpen(self):
         return self._is_open
     
     def destroy(self, doThrow=True):
         self._clear_default_button()
+        self._close_event_queue()
         if self._window:
             try:
                 self._window.destroy()
@@ -132,24 +137,22 @@ class YDialogGtk(YSingleChildContainerWidget):
         return True
 
     def _post_event(self, event):
-        """Internal: post an event to this dialog and quit local GLib.MainLoop if running."""
-        self._event_result = event
-        if self._glib_loop is not None and self._glib_loop.is_running():
+        """Internal: queue an event and quit the local GLib.MainLoop if running.
+
+        GUI thread only; other threads use wakeUp().
+        """
+        if self._queue_event(event):
+            self._quit_event_loop()
+
+    def _quit_event_loop(self):
+        loop = self._glib_loop
+        if loop is not None and loop.is_running():
             try:
-                self._glib_loop.quit()
+                loop.quit()
             except Exception:
                 pass
 
-    def waitForEvent(self, timeout_millisec=0):
-        """
-        Run a GLib.MainLoop until an event is posted or timeout occurs.
-        Returns a YEvent (YWidgetEvent, YTimeoutEvent, ...).
-        """
-        # Ensure dialog is finalized/open (finalize if caller didn't call open()).
-        if not self.isOpen():
-            self.open()            
-
-        # Let GTK/GLib process pending events (show/layout) before entering nested loop.
+    def _process_pending_events(self):
         # Gtk.events_pending()/Gtk.main_iteration() do not exist in GTK4; use MainContext iteration.
         try:
             ctx = GLib.MainContext.default()
@@ -159,29 +162,66 @@ class YDialogGtk(YSingleChildContainerWidget):
             # be defensive if API differs on some bindings
             pass
 
-        self._event_result = None
+    def waitForEvent(self, timeout_millisec=0):
+        """
+        Run a GLib.MainLoop until an event is posted or timeout occurs.
+        Returns a YEvent (YWidgetEvent, YTimeoutEvent, ...).
+
+        Events are queued per dialog: an event already pending (for instance
+        input made while the application was busy) is returned at once, one
+        per call, oldest first.  A timeout is reported only if nothing else
+        happened.
+        """
+        # Ensure dialog is finalized/open (finalize if caller didn't call open()),
+        # unless it was closed with events still to deliver (e.g. the cancel).
+        if not self.isOpen() and not self._has_pending_events():
+            self.open()
+
+        deadline = None
+        if timeout_millisec and timeout_millisec > 0:
+            deadline = time.monotonic() + timeout_millisec / 1000.0
+
+        with self._dispatching():
+            while True:
+                # Let GTK/GLib process pending events (show/layout) before entering nested loop;
+                # input queued while the application was busy is posted here.
+                self._process_pending_events()
+                ev = self._pop_event()
+                if ev is not None:
+                    return ev
+
+                remaining = None
+                if deadline is not None:
+                    remaining = int((deadline - time.monotonic()) * 1000)
+                    if remaining <= 0:
+                        return YTimeoutEvent()
+
+                self._run_event_loop(remaining)
+
+                ev = self._pop_event()
+                if ev is not None:
+                    return ev
+                if not self._events_dropped:
+                    return YEvent()
+                # the loop was woken only by stale events: keep waiting
+
+    def _run_event_loop(self, timeout_millisec):
+        """Run a nested GLib.MainLoop until an event is posted or the timeout expires."""
         self._glib_loop = GLib.MainLoop()
- 
+
         def on_timeout():
-            # post timeout event and quit loop
+            # a timeout never displaces an event posted in the same pass
             try:
-                self._event_result = YTimeoutEvent()
+                self._queue_timeout_if_idle()
             except Exception:
                 pass
             # mark timeout id consumed so cleanup won't try to remove it again
-            try:
-                self._timeout_id = None
-            except Exception:
-                pass
-            try:
-                if self._glib_loop.is_running():
-                    self._glib_loop.quit()
-            except Exception:
-                pass
+            self._timeout_id = None
+            self._quit_event_loop()
             return False  # don't repeat
 
         self._timeout_id = None
-        if timeout_millisec and timeout_millisec > 0:
+        if timeout_millisec is not None:
             self._timeout_id = GLib.timeout_add(timeout_millisec, on_timeout)
 
         # Handle Ctrl-C gracefully: add a GLib SIGINT source to quit the loop and post CancelEvent
@@ -192,11 +232,7 @@ class YDialogGtk(YSingleChildContainerWidget):
                     self._post_event(YCancelEvent())
                 except Exception:
                     pass
-                try:
-                    if self._glib_loop.is_running():
-                        self._glib_loop.quit()
-                except Exception:
-                    pass
+                self._quit_event_loop()
                 return True
             # GLib.unix_signal_add is available on Linux; use default priority
             if hasattr(GLib, 'unix_signal_add'):
@@ -210,7 +246,7 @@ class YDialogGtk(YSingleChildContainerWidget):
         except KeyboardInterrupt:
             # Convert to a cancel event and continue cleanup
             try:
-                self._event_result = YCancelEvent()
+                self._post_event(YCancelEvent())
             except Exception:
                 pass
 
@@ -229,7 +265,45 @@ class YDialogGtk(YSingleChildContainerWidget):
             pass
         self._sigint_source_id = None
         self._glib_loop = None
-        return self._event_result if self._event_result is not None else YEvent()
+
+    def pollEvent(self):
+        """
+        Process pending GLib events once and return the oldest queued event,
+        or None.  Never blocks.
+        """
+        if not self.isOpen() and not self._has_pending_events():
+            self.open()
+        with self._dispatching():
+            self._process_pending_events()
+        return self._pop_event()
+
+    def wakeUp(self):
+        """
+        Wake the event loop: the running waitForEvent() returns a
+        YTimeoutEvent now, or, if no wait is running, the next
+        waitForEvent()/pollEvent() returns one at once.
+
+        - Safe to call from any thread: it is the only such dialog method.
+          Typical use: a worker or D-Bus callback puts data in the
+          application's own queue, then calls wakeUp(); the GUI thread
+          drains that queue on TimeoutEvent.
+        - Does nothing if another event is already queued: that event comes
+          first.
+        - Several calls before the next wait coalesce into one YTimeoutEvent,
+          so drain the whole application queue on each timeout (or call
+          wakeUp() again if items are left).
+        - No-op, never raises, on a dialog that is not open.
+        """
+        try:
+            if self._request_wake():
+                GLib.idle_add(self._on_wake_idle)
+        except Exception:
+            self._logger.debug("wakeUp failed", exc_info=True)
+
+    def _on_wake_idle(self):
+        if self._deliver_wake():
+            self._quit_event_loop()
+        return False
 
     @classmethod
     def deleteTopmostDialog(cls, doThrow=True):
@@ -502,15 +576,16 @@ class YDialogGtk(YSingleChildContainerWidget):
             pass
 
     def _on_delete_event(self, *args):
-        # close-request handler in Gtk4: post cancel event and destroy
-        try:
-            self._post_event(YCancelEvent())
-        except Exception:
-            pass
+        # close-request handler in Gtk4: destroy, then queue the cancel event
+        # (destroy() empties the queue) so that waitForEvent still returns it
+        was_open = self._events_accepting
         try:
             self.destroy()
         except Exception:
             pass
+        if was_open:
+            self._queue_event(YCancelEvent(), force=True)
+            self._quit_event_loop()
         # returning False/True not used in this simplified handler
         return False
 

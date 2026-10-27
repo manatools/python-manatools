@@ -3,10 +3,14 @@ Common base classes and definitions shared across all backends
 """
 
 from enum import Enum
+import collections
+import contextlib
 import fnmatch
+import logging
 import os
 import shutil
 import subprocess
+import threading
 import uuid
 from typing import Optional
 
@@ -254,6 +258,180 @@ class YTimeoutEvent(YEvent):
 class YCancelEvent(YEvent):
     def __init__(self):
         super().__init__(YEventType.CancelEvent)
+
+_event_logger = logging.getLogger(__name__)
+
+
+class YDialogEventQueue:
+    """Per-dialog FIFO of pending events, shared by the dialog backends.
+
+    Events are appended by ``_queue_event()`` and handed out, oldest first, by
+    ``_pop_event()``, which drops widget and menu events that went stale while
+    queued (see ``_event_is_stale()``).  Queue operations belong to the GUI
+    thread; only the wake request (``_request_wake()``) may be made from any
+    thread.  The backend schedules ``_deliver_wake()`` on its GUI thread, where
+    the wake becomes a ``YTimeoutEvent`` if nothing else is queued.
+
+    Qt, GTK and ncurses widgets also post when the application changes them
+    from code (setValue(), selectItem(), ...).  Such posts happen outside
+    toolkit event dispatch, while user input is dispatched inside
+    waitForEvent()/pollEvent() (see ``_dispatching()``): widget and menu
+    events posted outside dispatch are dropped.  Dispatch is tracked for all
+    dialogs together, so input for a dialog made while another one waits is
+    kept for it.
+
+    The web backend overrides the storage methods to keep its thread-safe
+    ``queue.Queue``; its events come from the browser only.
+    """
+
+    _MAX_PENDING = 256
+    # drop widget/menu events posted outside event dispatch
+    _events_gated = True
+    # nesting depth of event dispatch, shared by all dialogs (GUI thread)
+    _dispatch_depth = 0
+
+    def _init_event_queue(self):
+        self._events = collections.deque()
+        self._events_accepting = False
+        self._events_overflowing = False
+        self._events_dropped = 0
+        self._wake_lock = threading.Lock()
+        self._wake_pending = False
+
+    def _open_event_queue(self):
+        """Start accepting events; called by open()."""
+        self._events_accepting = True
+
+    def _close_event_queue(self):
+        """Drop pending events and stop accepting new ones; called by destroy()."""
+        with self._wake_lock:
+            self._events_accepting = False
+            self._wake_pending = False
+        self._clear_events()
+
+    @contextlib.contextmanager
+    def _dispatching(self):
+        """Mark toolkit event dispatch: posts made meanwhile are user input."""
+        YDialogEventQueue._dispatch_depth += 1
+        try:
+            yield
+        finally:
+            YDialogEventQueue._dispatch_depth -= 1
+
+    def _accepts_event(self, event):
+        if not self._events_accepting:
+            return False
+        if (self._events_gated and YDialogEventQueue._dispatch_depth == 0
+                and isinstance(event, (YWidgetEvent, YMenuEvent))):
+            _event_logger.debug("%s: ignoring %s posted outside event dispatch",
+                                self.widgetClass(), event.eventType())
+            return False
+        return True
+
+    def _has_pending_events(self):
+        return bool(self._events)
+
+    def _clear_events(self):
+        self._events.clear()
+        self._events_overflowing = False
+
+    def _queue_event(self, event, force=False):
+        """Append an event; the oldest is dropped beyond _MAX_PENDING.
+
+        Events for a dialog that is not open, and programmatic widget events
+        (see the class docstring), are ignored unless ``force``.
+        Returns True if the event was queued.
+        """
+        if not (force or self._accepts_event(event)):
+            return False
+        if len(self._events) >= self._MAX_PENDING:
+            self._events.popleft()
+            self._note_overflow()
+        self._events.append(event)
+        return True
+
+    def _note_overflow(self):
+        if not self._events_overflowing:
+            self._events_overflowing = True
+            _event_logger.warning(
+                "%s: more than %d pending events, dropping the oldest",
+                self.widgetClass(), self._MAX_PENDING)
+
+    def _take_event(self):
+        """Remove and return the oldest queued event, or None."""
+        self._events_overflowing = False
+        return self._events.popleft() if self._events else None
+
+    def _pop_event(self):
+        """Return the oldest event that is still meaningful, or None.
+
+        ``_events_dropped`` tells how many stale events were skipped.
+        """
+        self._events_dropped = 0
+        while True:
+            event = self._take_event()
+            if event is None or not self._event_is_stale(event):
+                return event
+            self._events_dropped += 1
+            _event_logger.debug("%s: dropping stale %s",
+                                self.widgetClass(), event.eventType())
+
+    def _event_is_stale(self, event):
+        """True if a queued event no longer refers to something the user can act on.
+
+        A widget event is stale when its widget, or a container above it, is
+        now disabled, or when the widget no longer belongs to this dialog.  A
+        menu event is stale when its item is now disabled.
+        """
+        try:
+            if isinstance(event, YWidgetEvent):
+                widget = event.widget()
+                if widget is None:
+                    return False
+                if widget.findDialog() is not self:
+                    return True
+                node = widget
+                while node is not None:
+                    if not node.isEnabled():
+                        return True
+                    node = node.parent()
+                return False
+            if isinstance(event, YMenuEvent):
+                item = event.item()
+                return item is not None and not item.enabled()
+        except Exception:
+            _event_logger.debug("stale event check failed", exc_info=True)
+        return False
+
+    def _request_wake(self):
+        """Mark a wake as pending; safe from any thread.
+
+        Returns True when the caller must schedule ``_deliver_wake()`` on the
+        GUI thread, False when a wake is already pending or the dialog is gone.
+        """
+        with self._wake_lock:
+            if self._wake_pending or not self._events_accepting:
+                return False
+            self._wake_pending = True
+            return True
+
+    def _deliver_wake(self):
+        """Turn a pending wake into a YTimeoutEvent; GUI thread only.
+
+        Returns True if a YTimeoutEvent was queued.
+        """
+        with self._wake_lock:
+            if not self._wake_pending:
+                return False
+            self._wake_pending = False
+        return self._queue_timeout_if_idle()
+
+    def _queue_timeout_if_idle(self):
+        """Queue a YTimeoutEvent only if no other event is pending."""
+        if self._has_pending_events():
+            return False
+        return self._queue_event(YTimeoutEvent())
+
 
 # Base Widget Class
 class YWidget:

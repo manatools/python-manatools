@@ -29,12 +29,13 @@ if not logging.getLogger().handlers:
     _mod_logger.addHandler(_h)
     _mod_logger.setLevel(logging.INFO)
 
-class YDialogCurses(YSingleChildContainerWidget):
+class YDialogCurses(YDialogEventQueue, YSingleChildContainerWidget):
     """Ncurses dialog container with focus, help, and default button support."""
     _open_dialogs = []
     _current_dialog = None
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
+        self._init_event_queue()
         super().__init__()
         # per-instance logger
         self._logger = logging.getLogger(f"manatools.aui.ncurses.{self.__class__.__name__}")
@@ -50,7 +51,6 @@ class YDialogCurses(YSingleChildContainerWidget):
         self._last_draw_time = 0
         self._draw_interval = 0.1  # seconds
         self._needs_redraw = True   # set on any state change; cleared after each draw
-        self._event_result = None
         # Debounce for resize handling (avoid flicker)
         self._resize_pending_until = 0.0
         self._last_term_size = (0, 0)  # (h, w)
@@ -103,6 +103,7 @@ class YDialogCurses(YSingleChildContainerWidget):
         if not self._window:
             self._create_backend_widget()
         
+        self._open_event_queue()
         self._is_open = True
         YDialogCurses._current_dialog = self
         self._logger.debug("dialog opened; current_dialog set")
@@ -131,6 +132,7 @@ class YDialogCurses(YSingleChildContainerWidget):
 
     def destroy(self, doThrow=True):
         self._clear_default_button()
+        self._close_event_queue()
         self._is_open = False
         if self in YDialogCurses._open_dialogs:
             YDialogCurses._open_dialogs.remove(self)
@@ -543,8 +545,12 @@ class YDialogCurses(YSingleChildContainerWidget):
 
     
     def _post_event(self, event):
-        """Post an event to this dialog; waitForEvent will return it."""
-        self._event_result = event
+        """Queue an event; waitForEvent will return it.
+
+        Main thread only; other threads use wakeUp().
+        """
+        if not self._queue_event(event):
+            return
         # If dialog is not open anymore, ensure cleanup
         if isinstance(event, YCancelEvent):
             # Mark closed so loop can clean up
@@ -555,21 +561,97 @@ class YDialogCurses(YSingleChildContainerWidget):
         Run the ncurses event loop until an event is posted or timeout occurs.
         timeout_millisec == 0 -> block indefinitely until an event (no timeout).
         Returns a YEvent (YWidgetEvent, YTimeoutEvent, YCancelEvent, ...).
-        """
-        from manatools.aui.yui import YUI
-        ui = YUI.ui()
 
+        Events are queued per dialog: an event already pending is returned at
+        once, one per call, oldest first.  A timeout is reported only if
+        nothing else happened.
+        """
         # Ensure dialog is open/finalized
         if not self._is_open:
             self.open()
 
-        self._event_result = None
         deadline = None
         if timeout_millisec and timeout_millisec > 0:
             deadline = time.time() + (timeout_millisec / 1000.0)
 
-        while self._is_open and self._event_result is None:
+        while True:
+            self._run_event_loop(deadline)
+            ev = self._pop_event()
+            if ev is None:
+                if not self._is_open:
+                    ev = YCancelEvent()
+                elif deadline and time.time() >= deadline:
+                    ev = YTimeoutEvent()
+                elif self._events_dropped:
+                    # only stale events were queued: keep waiting
+                    continue
+            break
+
+        if not self._is_open:
             try:
+                self.destroy()
+            except Exception:
+                pass
+
+        return ev if ev is not None else YEvent()
+
+    def pollEvent(self):
+        """
+        Handle pending input once and return the oldest queued event, or
+        None.  Never blocks.
+        """
+        if not self._is_open:
+            self.open()
+        self._run_event_loop(None, once=True)
+        ev = self._pop_event()
+        if not self._is_open:
+            try:
+                self.destroy()
+            except Exception:
+                pass
+        return ev
+
+    def wakeUp(self):
+        """
+        Wake the event loop: the running waitForEvent() returns a
+        YTimeoutEvent now, or, if no wait is running, the next
+        waitForEvent()/pollEvent() returns one at once.
+
+        - Safe to call from any thread: it is the only such dialog method.
+          Typical use: a worker or D-Bus callback puts data in the
+          application's own queue, then calls wakeUp(); the GUI thread
+          drains that queue on TimeoutEvent.
+        - Does nothing if another event is already queued: that event comes
+          first.
+        - Several calls before the next wait coalesce into one YTimeoutEvent,
+          so drain the whole application queue on each timeout (or call
+          wakeUp() again if items are left).
+        - No-op, never raises, on a dialog that is not open.
+        """
+        try:
+            # the event loop polls the flag on every iteration
+            self._request_wake()
+        except Exception:
+            self._logger.debug("wakeUp failed", exc_info=True)
+
+    def _run_event_loop(self, deadline, once=False):
+        """Dispatch input until an event is queued, the deadline passes or the
+        dialog closes; with ``once`` handle at most one key."""
+        with self._dispatching():
+            self._dispatch_input(deadline, once)
+
+    def _dispatch_input(self, deadline, once):
+        from manatools.aui.yui import YUI
+        ui = YUI.ui()
+
+        if self._wake_pending:
+            self._deliver_wake()
+        passes = 0
+        while self._is_open and not self._has_pending_events() and not (once and passes):
+            passes += 1
+            try:
+                if self._wake_pending and self._deliver_wake():
+                    break
                 now = time.time()
 
                 # Apply pending resize once debounce expires
@@ -617,7 +699,9 @@ class YDialogCurses(YSingleChildContainerWidget):
 
                 if key == -1:
                     if deadline and time.time() >= deadline:
-                        self._event_result = YTimeoutEvent()
+                        self._queue_timeout_if_idle()
+                        break
+                    if once:
                         break
                     time.sleep(0.01)
                     continue
@@ -730,20 +814,6 @@ class YDialogCurses(YSingleChildContainerWidget):
                 break
             except Exception:
                 time.sleep(0.05)
-
-        if self._event_result is None:
-            if not self._is_open:
-                self._event_result = YCancelEvent()
-            elif deadline and time.time() >= deadline:
-                self._event_result = YTimeoutEvent()
-
-        if not self._is_open:
-            try:
-                self.destroy()
-            except Exception:
-                pass
-
-        return self._event_result if self._event_result is not None else YEvent()
 
     def _activate_pushbutton_mnemonic(self, ch):
         """Find an enabled pushbutton with matching mnemonic and activate it.

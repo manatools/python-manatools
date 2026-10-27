@@ -22,6 +22,7 @@ from importlib.resources import files
 
 from ...yui_common import (
     YSingleChildContainerWidget,
+    YDialogEventQueue,
     YDialogType,
     YDialogColorMode,
     YEvent,
@@ -85,7 +86,7 @@ class PageBuilder:
         )
 
 
-class YDialogWeb(YSingleChildContainerWidget):
+class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
     """
     Web-based dialog implementation.
 
@@ -100,13 +101,19 @@ class YDialogWeb(YSingleChildContainerWidget):
 
     # Polling slice used by waitForEvent() so Ctrl-C stays deliverable.
     _WAIT_SLICE = 0.2
+    # events come from the browser only, at any time
+    _events_gated = False
 
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
+        self._init_event_queue()
+        # Events are posted from the server threads: the queue is thread-safe
+        # and _event_lock makes the cap and the idle check atomic.
+        self._event_queue: queue.Queue = queue.Queue()
+        self._event_lock = threading.Lock()
         super().__init__()
         self._dialog_type = dialog_type
         self._color_mode = color_mode
         self._is_open = False
-        self._event_queue: queue.Queue = queue.Queue()
         self._server: Optional["WebServer"] = None  # the shared server, once open
         self._open_seq = 0
         self._default_button = None
@@ -200,6 +207,7 @@ class YDialogWeb(YSingleChildContainerWidget):
         if self._is_open:
             return
 
+        self._open_event_queue()
         self._build_widget_registry()
 
         from .server import get_server
@@ -231,6 +239,10 @@ class YDialogWeb(YSingleChildContainerWidget):
         """
         Block until an event is received from the browser.
 
+        Events are queued per dialog: an event already pending is returned at
+        once, one per call, oldest first; events from widgets disabled or
+        removed in the meantime are dropped.
+
         The wait is performed in short slices rather than one blocking get():
         a plain ``queue.get()`` with no timeout parks in ``not_empty.wait()``,
         where Ctrl-C surfaces as a bare KeyboardInterrupt traceback through the
@@ -261,12 +273,46 @@ class YDialogWeb(YSingleChildContainerWidget):
                 slice_timeout = self._WAIT_SLICE
 
             try:
-                return self._event_queue.get(timeout=slice_timeout)
+                event = self._event_queue.get(timeout=slice_timeout)
             except queue.Empty:
                 continue
             except KeyboardInterrupt:
                 logger.info("Interrupted while waiting for events, cancelling dialog")
-                return YCancelEvent()
+                self._post_event(YCancelEvent())
+                continue
+            self._events_overflowing = False
+            if not self._event_is_stale(event):
+                return event
+            logger.debug("Dropping stale %s", event.eventType())
+
+    def pollEvent(self) -> Optional[YEvent]:
+        """Return the oldest queued event, or None.  Never blocks."""
+        if not self._is_open:
+            self.open()
+        return self._pop_event()
+
+    def wakeUp(self):
+        """
+        Wake the event loop: the running waitForEvent() returns a
+        YTimeoutEvent now, or, if no wait is running, the next
+        waitForEvent()/pollEvent() returns one at once.
+
+        - Safe to call from any thread: it is the only such dialog method.
+          Typical use: a worker or D-Bus callback puts data in the
+          application's own queue, then calls wakeUp(); the GUI thread
+          drains that queue on TimeoutEvent.
+        - Does nothing if another event is already queued: that event comes
+          first.
+        - Several calls before the next wait coalesce into one YTimeoutEvent,
+          so drain the whole application queue on each timeout (or call
+          wakeUp() again if items are left).
+        - No-op, never raises, on a dialog that is not open.
+        """
+        try:
+            if self._request_wake():
+                self._deliver_wake()
+        except Exception:
+            logger.debug("wakeUp failed", exc_info=True)
 
     def destroy(self, doThrow=True) -> bool:
         """Close the dialog; the server and the browser connections stay.
@@ -287,6 +333,7 @@ class YDialogWeb(YSingleChildContainerWidget):
         was_open = self._is_open
         was_root = was_open and YDialogWeb._root_dialog() is self
         self._is_open = False
+        self._close_event_queue()
         with YDialogWeb._open_dialogs_lock:
             if self in YDialogWeb._open_dialogs:
                 YDialogWeb._open_dialogs.remove(self)
@@ -363,8 +410,49 @@ class YDialogWeb(YSingleChildContainerWidget):
         return True
 
     def _post_event(self, event: YEvent):
-        """Post an event to the dialog's event queue."""
-        self._event_queue.put(event)
+        """Post an event to the dialog's event queue (any thread)."""
+        self._queue_event(event)
+
+    # YDialogEventQueue storage, on the thread-safe queue.Queue
+
+    def _has_pending_events(self) -> bool:
+        return not self._event_queue.empty()
+
+    def _clear_events(self):
+        with self._event_lock:
+            while True:
+                try:
+                    self._event_queue.get_nowait()
+                except queue.Empty:
+                    break
+            self._events_overflowing = False
+
+    def _queue_event(self, event: YEvent, force: bool = False) -> bool:
+        with self._event_lock:
+            if not (force or self._accepts_event(event)):
+                return False
+            if self._event_queue.qsize() >= self._MAX_PENDING:
+                try:
+                    self._event_queue.get_nowait()
+                except queue.Empty:
+                    pass
+                self._note_overflow()
+            self._event_queue.put_nowait(event)
+            return True
+
+    def _take_event(self) -> Optional[YEvent]:
+        self._events_overflowing = False
+        try:
+            return self._event_queue.get_nowait()
+        except queue.Empty:
+            return None
+
+    def _queue_timeout_if_idle(self) -> bool:
+        with self._event_lock:
+            if not self._events_accepting or not self._event_queue.empty():
+                return False
+            self._event_queue.put_nowait(YTimeoutEvent())
+            return True
 
     def _broadcast(self, message: dict):
         """Broadcast a message to every browser connected to the server."""
