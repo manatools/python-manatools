@@ -5,6 +5,7 @@ Common base classes and definitions shared across all backends
 from enum import Enum
 import fnmatch
 import math
+import numbers
 import os
 import re
 import shutil
@@ -798,8 +799,10 @@ class YChartBase(YWidget):
 
     @staticmethod
     def _check_number(value, allow_negative: bool = False, what: str = "value") -> float:
-        if isinstance(value, bool):
-            raise TypeError(f"{what} must be a number, not bool")
+        # Real numbers only (int, float, Fraction, numpy scalars): strings
+        # such as "0.5" and bools are rejected, never converted.
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise TypeError(f"{what} must be a number, not {type(value).__name__}")
         value = float(value)
         if not math.isfinite(value) or abs(value) > YChartBase.MAX_VALUE:
             raise ValueError(f"{what} must be finite and within "
