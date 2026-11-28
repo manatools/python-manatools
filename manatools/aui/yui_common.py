@@ -1068,12 +1068,13 @@ class YChartPieBase(YChartBase):
     def setDonutRatio(self, ratio: float):
         """Inner hole radius as a fraction of the outer one; 0 = full pie.
 
-        Clamped to 0..MAX_DONUT_RATIO.
+        Must be 0..MAX_DONUT_RATIO: anything else raises ValueError (a bool
+        raises TypeError).
         """
-        ratio = float(ratio)
-        if not math.isfinite(ratio):
-            raise ValueError("donut ratio must be finite")
-        self._donut_ratio = min(max(ratio, 0.0), self.MAX_DONUT_RATIO)
+        ratio = self._check_number(ratio, False, "donut ratio")
+        if ratio > self.MAX_DONUT_RATIO:
+            raise ValueError(f"donut ratio must be 0..{self.MAX_DONUT_RATIO:g}, got {ratio!r}")
+        self._donut_ratio = ratio
         self._apply_chart()
 
     def donutRatio(self) -> float:
