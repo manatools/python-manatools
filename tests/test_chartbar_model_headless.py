@@ -75,6 +75,12 @@ def main():
     check("negative value", c.value(1, 2) == -7.5 and c.categoryTotal(1) == -2.5)
     check("bad value", raises(ValueError, lambda: c.setValue(0, 0, float("nan")))
           and raises(TypeError, lambda: c.setValue(0, 0, True)))
+    check("string values rejected, not converted",
+          raises(TypeError, lambda: c.setValue(0, 0, "5"))
+          and raises(TypeError, lambda: c.setValue(0, 0, None))
+          and raises(TypeError, lambda: c.addCategory("x", [1, "2"]))
+          and raises(TypeError, lambda: c.setData(["a"], ["s"], [["3"]]))
+          and c.value(0, 0) == 10 and c.categoryCount() == 2)
     check("bad index", raises(IndexError, lambda: c.value(5, 0)) and raises(TypeError, lambda: c.value("0", 0)))
     check("too many values", raises(ValueError, lambda: c.addCategory("x", [1, 2, 3, 4])))
     check("bad color", raises(ValueError, lambda: c.addSeries("x", "red")))
