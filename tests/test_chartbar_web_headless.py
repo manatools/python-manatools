@@ -11,7 +11,7 @@ Boots a dialog with MUI_BACKEND=web, then talks to the real server:
 - model changes are pushed to the browser as one coalesced update
   (orientation, stacking, value labels, gridlines, empty chart).
 
-No browser needed.  Run directly: python3 test/test_chartbar_web_headless.py
+No browser needed.  Run directly: python3 tests/test_chartbar_web_headless.py
 (exit 0 = pass).
 """
 

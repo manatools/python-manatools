@@ -9,7 +9,7 @@ bars-only layout of YChartLegendPosition.Hidden; then drives _handle_key():
 arrows, Home/End, Enter/Space, Enter with no selection, notify(False),
 unfocused and disabled widgets.
 
-Run directly: python3 test/test_chartpie_curses_headless.py (exit 0 = pass).
+Run directly: python3 tests/test_chartpie_curses_headless.py (exit 0 = pass).
 """
 
 import curses

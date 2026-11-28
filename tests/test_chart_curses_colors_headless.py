@@ -16,7 +16,7 @@ No terminal needed: curses color functions are replaced by fakes.
 - YChartPie / YChartBar drawn in ASCII mode emit ASCII only; a stacked bar
   chart without colors uses fill patterns in bars and legend.
 
-Run directly: python3 test/test_chart_curses_colors_headless.py (exit 0 = pass).
+Run directly: python3 tests/test_chart_curses_colors_headless.py (exit 0 = pass).
 """
 
 import curses

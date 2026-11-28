@@ -16,7 +16,7 @@ no interaction.  Exercises whichever engine the widget picks:
 
 Optionally render the demo samples to PNG (WebKit only) for a visual check:
 
-    python3 test/test_htmlview_gtk_headless.py [--snapshots DIR]
+    python3 tests/test_htmlview_gtk_headless.py [--snapshots DIR]
 
 Exit code 0 = pass.
 """
@@ -183,7 +183,7 @@ def check_label(view, dialog):
 def snapshots(view, directory):
     """Render the demo samples to PNG files in *directory*."""
     spec = importlib.util.spec_from_file_location(
-        "htmlview_demo", os.path.join(os.path.dirname(__file__), "test_htmlview.py"))
+        "htmlview_demo", os.path.join(os.path.dirname(__file__), "..", "examples", "htmlview.py"))
     demo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo)
     os.makedirs(directory, exist_ok=True)

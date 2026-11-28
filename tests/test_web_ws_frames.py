@@ -20,7 +20,7 @@ client frames (masked, as browsers send them):
 7. unmasked client frames end the connection.
 
 No browser and no dialog needed.
-Run directly: python3 test/test_web_ws_frames.py (exit 0 = pass).
+Run directly: python3 tests/test_web_ws_frames.py (exit 0 = pass).
 """
 
 import os

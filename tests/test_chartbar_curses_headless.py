@@ -11,7 +11,7 @@ negative bars left of the zero column, the axis row, stacked segments
 Home/End, Left/Right in stacked mode, Enter/Space, Enter with no selection,
 notify(False), unfocused and disabled widgets.
 
-Run directly: python3 test/test_chartbar_curses_headless.py (exit 0 = pass).
+Run directly: python3 tests/test_chartbar_curses_headless.py (exit 0 = pass).
 """
 
 import curses

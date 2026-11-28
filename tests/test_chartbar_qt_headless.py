@@ -9,7 +9,7 @@ both orientations and in stacked mode, clicks on empty plot space, arrow
 keys along categories/series, Enter, notify(False), disabled state.
 
 No display needed.  Run directly:
-    python3 test/test_chartbar_qt_headless.py [out.png]
+    python3 tests/test_chartbar_qt_headless.py [out.png]
 (exit 0 = pass).
 """
 

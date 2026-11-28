@@ -9,7 +9,7 @@ YDialog.setVisible.  It also boots the real server to check that a child added
 after open() is pushed to the browser and receives events, and that a
 selection-box click is handled.
 
-No browser needed.  Run directly: python3 test/test_web_widgets_headless.py
+No browser needed.  Run directly: python3 tests/test_web_widgets_headless.py
 (exit 0 = pass).
 """
 

@@ -10,7 +10,7 @@ clicks on and off the dial, Enter/Space, notify(False), disabled state,
 literal tooltips.
 
 No display needed.  Run directly:
-    python3 test/test_chartgauge_qt_headless.py [out.png]
+    python3 tests/test_chartgauge_qt_headless.py [out.png]
 (exit 0 = pass).
 """
 

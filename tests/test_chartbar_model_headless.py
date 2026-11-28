@@ -7,7 +7,7 @@ No backend involved: series/category bookkeeping, validation, the value axis
 and stacked layouts with negative values, hit testing, tick/tooltip text,
 selection bookkeeping and the Activated event.
 
-Run directly: python3 test/test_chartbar_model_headless.py (exit 0 = pass).
+Run directly: python3 tests/test_chartbar_model_headless.py (exit 0 = pass).
 """
 
 import os

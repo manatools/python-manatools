@@ -9,7 +9,7 @@ parts and the row count; monochrome patterns versus colors (with a stubbed
 color function), ASCII glyphs, control characters; then drives
 _handle_key(): Enter/Space, notify(False), unfocused and disabled widgets.
 
-Run directly: python3 test/test_chartgauge_curses_headless.py (exit 0 = pass).
+Run directly: python3 tests/test_chartgauge_curses_headless.py (exit 0 = pass).
 """
 
 import curses

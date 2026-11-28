@@ -8,7 +8,7 @@ mouse/key events: slice and legend-row clicks, outside and donut-hole clicks,
 arrow/Enter keys, notify(False) and disabled state.
 
 No display needed.  Run directly:
-    python3 test/test_chartpie_qt_headless.py [out.png]
+    python3 tests/test_chartpie_qt_headless.py [out.png]
 (exit 0 = pass).
 """
 

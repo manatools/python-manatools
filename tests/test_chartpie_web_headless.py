@@ -9,7 +9,7 @@ Boots a dialog with MUI_BACKEND=web, then talks to the real server:
   YWidgetEvent; bad indices, disabled charts and notify(False) post nothing;
 - model changes are pushed to the browser as one coalesced update.
 
-No browser needed.  Run directly: python3 test/test_chartpie_web_headless.py
+No browser needed.  Run directly: python3 tests/test_chartpie_web_headless.py
 (exit 0 = pass).
 """
 

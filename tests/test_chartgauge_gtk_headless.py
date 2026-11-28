@@ -5,7 +5,7 @@
 Needs a GDK display but no interaction; a headless one works:
 
     gtk4-broadwayd :5 &
-    GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 python3 test/test_chartgauge_gtk_headless.py [out.png]
+    GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 python3 tests/test_chartgauge_gtk_headless.py [out.png]
 
 Paints sample gauges (sweeps 180/240/300, needle, bands, target, legend
 right/bottom/hidden, a range spanning zero, long value text) into a cairo

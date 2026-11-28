@@ -5,7 +5,7 @@
 Needs a GDK display but no interaction; a headless one works:
 
     gtk4-broadwayd :5 &
-    GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 python3 test/test_chartpie_gtk_headless.py [out.png]
+    GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 python3 tests/test_chartpie_gtk_headless.py [out.png]
 
 Paints sample charts (pie, donut, single slice, empty, 30 slices) into a
 cairo image surface, optionally saved to PNG for a visual check, shows one

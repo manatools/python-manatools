@@ -8,7 +8,7 @@ origin of ranges spanning zero, value text (decimals, unit, huge values),
 tooltip and legend rows, fitting the dial into a box, hit testing and the
 Activated event.
 
-Run directly: python3 test/test_chartgauge_model_headless.py (exit 0 = pass).
+Run directly: python3 tests/test_chartgauge_model_headless.py (exit 0 = pass).
 """
 
 import math

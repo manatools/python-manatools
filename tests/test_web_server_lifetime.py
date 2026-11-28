@@ -14,7 +14,7 @@ while dialogs come and go:
 5. YUI.ui().shutdown() sends shutdown once and releases the port.
 
 A raw WebSocket client stands in for the browser.  No browser needed.
-Run directly: python3 test/test_web_server_lifetime.py (exit 0 = pass).
+Run directly: python3 tests/test_web_server_lifetime.py (exit 0 = pass).
 """
 
 import base64

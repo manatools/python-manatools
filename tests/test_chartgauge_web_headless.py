@@ -11,7 +11,7 @@ Boots a dialog with MUI_BACKEND=web, then talks to the real server:
 - model changes are pushed to the browser as one coalesced update;
 - a failing render shows a placeholder instead of breaking the page.
 
-No browser needed.  Run directly: python3 test/test_chartgauge_web_headless.py
+No browser needed.  Run directly: python3 tests/test_chartgauge_web_headless.py
 (exit 0 = pass).
 """
 
