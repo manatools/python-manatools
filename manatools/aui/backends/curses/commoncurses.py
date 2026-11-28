@@ -376,6 +376,16 @@ _XTERM_16 = (
 )
 _CUBE_88 = (0, 139, 205, 255)
 _CUBE_256 = (0, 95, 135, 175, 215, 255)
+# The numbers above (_CHART_BASIC 16-color column, _XTERM_16 indexes) follow
+# the ANSI order.  curses implementations need not: PDCurses (Windows) numbers
+# the basic colors BGR (COLOR_BLUE == 1, COLOR_RED == 4).
+_ANSI_ORDER = (curses.COLOR_BLACK, curses.COLOR_RED, curses.COLOR_GREEN, curses.COLOR_YELLOW,
+               curses.COLOR_BLUE, curses.COLOR_MAGENTA, curses.COLOR_CYAN, curses.COLOR_WHITE)
+
+
+def _curses_color(ansi):
+    """curses color number of ANSI color *ansi* (0-15, 8-15 the bright ones)."""
+    return _ANSI_ORDER[ansi % 8] + (8 if ansi >= 8 else 0)
 
 # terminal color number -> color pair id, shared by every chart.  Pairs are
 # taken from the top of the range so the low ids other widgets use stay free.
@@ -415,7 +425,7 @@ def chart_color(hex_color: str, colors: int):
         return None
     fixed = _CHART_BASIC_BY_HEX.get(hex_color.lower())
     if fixed is not None:
-        return (fixed[2], False) if colors >= 16 else (fixed[0], fixed[1])
+        return (_curses_color(fixed[2]), False) if colors >= 16 else (fixed[0], fixed[1])
     # Custom colors: nearest entry of the standard xterm 16-color palette,
     # black excluded.  On 8 colors a bright entry becomes base color + A_BOLD
     # (bright black, i.e. dark grey, becomes white).
@@ -424,10 +434,10 @@ def chart_color(hex_color: str, colors: int):
     candidates = (8, 7, 15) if max(r, g, b) - min(r, g, b) < 40 else range(1, 16)
     best = min(candidates, key=lambda i: sum((a - c) ** 2 for a, c in zip(_XTERM_16[i], (r, g, b))))
     if colors >= 16:
-        return best, False
+        return _curses_color(best), False
     if best == 8:
         return curses.COLOR_WHITE, False
-    return (best - 8, True) if best > 8 else (best, False)
+    return (_curses_color(best - 8), True) if best > 8 else (_curses_color(best), False)
 
 
 def chart_color_attr(hex_color: str) -> int:
