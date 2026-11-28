@@ -919,8 +919,8 @@ if ev.eventType() == yui.YEventType.WidgetEvent and ev.widget() == chart:
 | NCurses | No disc: one row per slice with color block, label, value, percent and a proportional bar; `Hidden` keeps only the bars, `Right`/`Bottom` look the same; donut center text shown under the title; colors and glyphs per terminal: §8.14e |
 | Web | Server-generated inline SVG + HTML legend (no script, labels escaped); clicks sent as `{slice: <index>}` |
 
-Demo: `test/test_chartpie.py [web|qt|gtk|ncurses]`; headless checks:
-`test/test_chartpie_{web,qt,gtk,curses}_headless.py`.
+Demo: `examples/chartpie.py [web|qt|gtk|ncurses]`; headless checks:
+`tests/test_chartpie_{web,qt,gtk,curses}_headless.py`.
 
 ### 8.14d ChartBar
 
@@ -1018,8 +1018,8 @@ Keyboard (Qt/GTK): the two arrows along the category axis move between
 categories, the other two between series. NCurses: Up/Down walk the rows,
 Left/Right the segments of a stacked row.
 
-Demo: `test/test_chartbar.py [web|qt|gtk|ncurses]`; headless checks:
-`test/test_chartbar_model_headless.py`, `test/test_chartbar_{web,qt,gtk,curses}_headless.py`.
+Demo: `examples/chartbar.py [web|qt|gtk|ncurses]`; headless checks:
+`tests/test_chartbar_model_headless.py`, `tests/test_chartbar_{web,qt,gtk,curses}_headless.py`.
 
 ### 8.14e Charts on NCurses: colors, glyphs and monochrome terminals
 
@@ -1119,14 +1119,14 @@ terminal emulator that is *not* UTF-8 is not detected automatically: set
   and 3 (orange, yellow) as the same yellow.
 
 ```bash
-TERM=vt100 MUI_BACKEND=ncurses python3 test/test_chartbar.py            # monochrome, ASCII
-TERM=xterm MUI_BACKEND=ncurses python3 test/test_chartbar.py            # 8 colors
-TERM=rxvt-unicode MUI_BACKEND=ncurses python3 test/test_chartbar.py     # 88 colors
-TERM=xterm-256color MUI_BACKEND=ncurses python3 test/test_chartbar.py   # 256 colors
+TERM=vt100 MUI_BACKEND=ncurses python3 examples/chartbar.py            # monochrome, ASCII
+TERM=xterm MUI_BACKEND=ncurses python3 examples/chartbar.py            # 8 colors
+TERM=rxvt-unicode MUI_BACKEND=ncurses python3 examples/chartbar.py     # 88 colors
+TERM=xterm-256color MUI_BACKEND=ncurses python3 examples/chartbar.py   # 256 colors
 ```
 
 Headless checks of the mapping and glyph rules:
-`test/test_chart_curses_colors_headless.py`.
+`tests/test_chart_curses_colors_headless.py`.
 
 ### 8.14f ChartGauge
 
@@ -1230,8 +1230,8 @@ degrees) it sits just above the baseline.
 | NCurses | No dial: a horizontal meter — value + subtitle row, band strip, value bar with target marker `│`, tick labels, one-line legend; rows without content are left out, `sweepAngle()` and `showNeedle()` have no effect; fixed height (not stretchable vertically); colors and glyphs per terminal: §8.14e |
 | Web | Server-generated inline SVG (one focusable button) + HTML legend; text widths are estimated; clicks sent as `{gauge: true}` |
 
-Demo: `test/test_chartgauge.py [web|qt|gtk|ncurses]`; headless checks:
-`test/test_chartgauge_model_headless.py`, `test/test_chartgauge_{web,qt,gtk,curses}_headless.py`.
+Demo: `examples/chartgauge.py [web|qt|gtk|ncurses]`; headless checks:
+`tests/test_chartgauge_model_headless.py`, `tests/test_chartgauge_{web,qt,gtk,curses}_headless.py`.
 
 ### 8.15 LogView
 
