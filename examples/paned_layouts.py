@@ -8,9 +8,9 @@ Builds three scenarios requested by dnfdragora validation:
 3) mixed vertical+horizontal nested paneds
 
 Usage examples:
-  MUI_BACKEND=qt python test/test_paned_phase11_layouts.py
-  MUI_BACKEND=gtk python test/test_paned_phase11_layouts.py
-  MUI_BACKEND=ncurses python test/test_paned_phase11_layouts.py
+  MUI_BACKEND=qt python examples/paned_layouts.py
+  MUI_BACKEND=gtk python examples/paned_layouts.py
+  MUI_BACKEND=ncurses python examples/paned_layouts.py
 """
 
 import os

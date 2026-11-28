@@ -3,7 +3,7 @@
 """YChartBar demo: a bar chart that changes at runtime and reports bar clicks.
 
 Run with a backend name or MUI_BACKEND:
-    python3 test/test_chartbar.py web|qt|gtk|ncurses
+    python3 examples/chartbar.py web|qt|gtk|ncurses
 """
 
 import os

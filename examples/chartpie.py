@@ -3,7 +3,7 @@
 """YChartPie demo: a pie that changes at runtime and reports slice clicks.
 
 Run with a backend name or MUI_BACKEND:
-    python3 test/test_chartpie.py web|qt|gtk|ncurses
+    python3 examples/chartpie.py web|qt|gtk|ncurses
 """
 
 import os

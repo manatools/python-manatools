@@ -7,7 +7,7 @@ Layout:
 - Labels show selected rows and checkbox states.
 - OK button closes the dialog.
 
-Run with: `python -m pytest -q test/test_table.py::test_table_example -s` or run directly.
+Run with: `python -m pytest -q examples/table.py::test_table_example -s` or run directly.
 """
 
 import os
