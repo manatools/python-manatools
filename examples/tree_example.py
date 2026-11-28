@@ -7,7 +7,7 @@ Layout:
 - Button "Swap" that clears both trees and swaps their items, selecting different items.
 - Labels show the selected item and selected lists for both trees.
 
-Run with: `python -m pytest -q test/test_tree_example.py::test_tree_example -s` or run directly.
+Run with: `python -m pytest -q examples/tree_example.py::test_tree_example -s` or run directly.
 """
 
 import os

@@ -22,7 +22,7 @@ of the widget:
 Expected on every backend: no script runs, nothing remote loads until the
 checkbox is ticked, links never navigate and are reported instead.
 
-Run directly, optionally naming a backend: python3 test/test_htmlview.py [qt|gtk|ncurses|web]
+Run directly, optionally naming a backend: python3 examples/htmlview.py [qt|gtk|ncurses|web]
 """
 
 import os

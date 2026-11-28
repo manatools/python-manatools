@@ -3,7 +3,7 @@
 
 Usage::
 
-    python test_logview.py [backend]      # backend: qt | gtk | ncurses
+    python logview.py [backend]      # backend: qt | gtk | ncurses
 
 Scenarios
 ---------

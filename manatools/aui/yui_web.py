@@ -220,7 +220,7 @@ class YApplicationWeb:
     #
     # The browser's own file picker cannot be used here: it yields a sandboxed
     # File object and a fake path, while callers expect a real path they open
-    # themselves server-side (see test/test_file_dialogs.py).  So, like the
+    # themselves server-side (see examples/file_dialogs.py).  So, like the
     # ncurses backend, the web backend renders its own browser from AUI widgets
     # and lists the server's filesystem.  Server and browser are the same
     # machine (the server binds 127.0.0.1 only), so this exposes nothing the
@@ -573,6 +573,18 @@ class YWidgetFactoryWeb:
     def createHtmlView(self, parent, html: str = ""):
         from .backends.web import YHtmlViewWeb
         return YHtmlViewWeb(parent, html)
+
+    def createChartPie(self, parent, label: str = ""):
+        from .backends.web import YChartPieWeb
+        return YChartPieWeb(parent, label)
+
+    def createChartBar(self, parent, label: str = ""):
+        from .backends.web import YChartBarWeb
+        return YChartBarWeb(parent, label)
+
+    def createChartGauge(self, parent, label: str = ""):
+        from .backends.web import YChartGaugeWeb
+        return YChartGaugeWeb(parent, label)
 
     def createMenuBar(self, parent):
         from .backends.web import YMenuBarWeb
