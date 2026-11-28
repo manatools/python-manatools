@@ -1,7 +1,7 @@
 # vim: set fileencoding=utf-8 :
 # vim: set et ts=4 sw=4:
 """
-Test script for YPaned using the YUI abstraction (inspired by test_frame.py).
+Test script for YPaned using the YUI abstraction (inspired by frame.py).
 
 - Horizontal paned: Tree widget + Table.
 - Vertical paned: RichText + Table.

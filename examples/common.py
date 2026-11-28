@@ -196,7 +196,7 @@ class TestDialog(basedialog.BaseDialog):
         self.ExitLoop()
 
 if __name__ == '__main__':
-  # Allow selecting backend via argv: e.g. `python3 test/testCommon.py gtk`
+  # Allow selecting backend via argv: e.g. `python3 examples/common.py gtk`
   if len(sys.argv) > 1:
     backend = sys.argv[1].lower()
     os.environ['MUI_BACKEND'] = backend
