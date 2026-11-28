@@ -895,7 +895,8 @@ w.setSelectedSlice(index: int)           # highlight only, no event; -1 clears
 Invalid input raises: `ValueError` for negative/non-finite values, values
 beyond `YChartBase.MAX_VALUE` (±1e300, so sums and percentages stay finite),
 a donut ratio outside 0..0.9 or a color that is not `#rrggbb`, `TypeError`
-for a `bool` value or ratio or a non-int index,
+for a value or ratio that is not a real number (a `bool`, a string such as
+`"0.5"`, `None`) or a non-int index,
 `IndexError` for an index out of range. Zero-value slices stay in the legend
 but are not drawn; a chart with no slices (or a zero total) shows "No data".
 Slices without a color cycle through the palette (`YChartBase.PALETTE`). Every setter redraws; on the web
@@ -985,8 +986,9 @@ w.setSelectedBar(c: int, s: int)         # highlight only, no event; (-1, -1) cl
 ```
 
 Invalid input raises like `YChartPie`: `ValueError` (non-finite value or
-beyond ±1e300, bad color, too many values or rows), `TypeError` (`bool` value, non-int
-index, wrong enum), `IndexError` (index out of range). Zero values are kept
+beyond ±1e300, bad color, too many values or rows), `TypeError` (value
+that is not a real number: `bool`, string, `None`; non-int index, wrong
+enum), `IndexError` (index out of range). Zero values are kept
 but not drawn; a chart without categories or series shows "No data".
 Removing a series or category keeps the selection on the same bar (or
 clears it if that bar went away). With more bars than pixels (thousands of
@@ -1203,7 +1205,8 @@ later band wins). Ticks always label both range ends; an inner tick closer
 than half a step to an end is left out. Invalid input raises like the other
 charts: `ValueError` (non-finite or out-of-limit number, `minimum >= maximum`,
 band `start >= end`, sweep or decimals out of range, bad color),
-`TypeError` (`bool` number, non-int decimals or index), `IndexError` (band
+`TypeError` (number that is not a real number: `bool`, string, `None`;
+non-int decimals or index), `IndexError` (band
 index out of range). Every setter redraws; on the web backend rapid changes
 are sent as one update.
 
