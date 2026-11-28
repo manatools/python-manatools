@@ -8,7 +8,8 @@ No terminal needed: curses color functions are replaced by fakes.
   16 and 8 colors (bright yellow via A_BOLD on 8), nearest hue for custom
   colors, never black, None without colors;
 - chart_color_attr(): color pairs taken from the top of COLOR_PAIRS (the
-  64-pair 8-color case included), shared per terminal color, no pair below
+  64-pair 8-color case included, capped to 255 since curses.color_pair()
+  encodes only 8 bits), shared per terminal color, no pair below
   the floor, fallback when the default background is not supported;
 - chart_glyphs(): MUI_CURSES_ASCII override, DEC VT TERM entries, output
   encodings that cannot show the Unicode blocks;
@@ -57,7 +58,8 @@ class FakeCurses:
         curses.start_color = lambda: None
         curses.use_default_colors = lambda: None
         curses.init_pair = self._init_pair
-        curses.color_pair = lambda pid: pid << 8
+        # Like the real one: only 8 bits of the pair id fit in the attribute.
+        curses.color_pair = lambda pid: (pid & 0xff) << 8
         curses.COLORS, curses.COLOR_PAIRS = self.colors, self.pairs
         cc._chart_pairs.clear()
         cc._chart_colors_ready = False
@@ -144,8 +146,11 @@ def main():
         check("default background", all(b == -1 for _p, _f, b in fake.inits))
         check("cached: no new pairs", cc.chart_color_attr(PALETTE[0]) == attrs[0] and len(fake.inits) == 7)
     with FakeCurses(256, 65536) as fake:
-        cc.chart_color_attr(PALETTE[0])
-        check("256 colors: pair id capped to 32767", fake.inits[0][0] == 32767, fake.inits)
+        attrs = [cc.chart_color_attr(c) for c in PALETTE]
+        pids = [p for p, _f, _b in fake.inits]
+        check("256 colors: pair ids capped to 255", pids and max(pids) == 255, fake.inits)
+        check("256 colors: every attribute names its own pair",
+              all((a >> 8) & 0xff == p for a, (p, _f, _b) in zip(attrs, fake.inits)), (attrs, fake.inits))
     with FakeCurses(8, 16) as fake:
         check("too few pairs: no color", cc.chart_color_attr(PALETTE[0]) == 0 and not fake.inits)
     with FakeCurses(8, 64, default_bg=False) as fake:
