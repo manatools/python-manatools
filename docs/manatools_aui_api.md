@@ -1066,7 +1066,9 @@ entries 8 and up repeat the colors above (labels still tell them apart).
 
 Color pairs are shared by every chart, one per terminal color actually
 used, and taken from the top of the terminal's pair range downwards
-(`COLOR_PAIRS - 1`, capped at 32767), leaving the low pair ids to other
+(`COLOR_PAIRS - 1`, capped at 255: Python's `curses.color_pair()` keeps
+only 8 bits of the pair id, so higher pairs, e.g. on `xterm-256color` with
+its 65536 pairs, would show no color), leaving the low pair ids to other
 widgets. On an 8-color terminal with 64 pairs the palette needs 7 pairs
 (57-63). Pair ids below 32 are never taken; colors that would need one are
 drawn without color, exactly like on a monochrome terminal (only charts
