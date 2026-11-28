@@ -379,8 +379,11 @@ _CUBE_256 = (0, 95, 135, 175, 215, 255)
 
 # terminal color number -> color pair id, shared by every chart.  Pairs are
 # taken from the top of the range so the low ids other widgets use stay free.
+# curses.color_pair() keeps only 8 bits of the pair id: ids above 255 (e.g.
+# on xterm-256color, which has 65536 pairs) would wrap to uninitialised pairs.
 _chart_pairs = {}
 _CHART_PAIR_FLOOR = 32
+_CHART_PAIR_TOP = 255
 _chart_colors_ready = False
 
 
@@ -441,7 +444,7 @@ def chart_color_attr(hex_color: str) -> int:
         extra = curses.A_BOLD if bold else 0
         pid = _chart_pairs.get(number)
         if pid is None:
-            top = min(int(getattr(curses, "COLOR_PAIRS", 0)), 32768) - 1
+            top = min(int(getattr(curses, "COLOR_PAIRS", 0)) - 1, _CHART_PAIR_TOP)
             pid = top - len(_chart_pairs)
             if pid < _CHART_PAIR_FLOOR:
                 return extra
