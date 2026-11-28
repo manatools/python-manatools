@@ -7,7 +7,7 @@ exfiltration, javascript: links, cid: images, giant/nested tables) through
 sanitize_html() and asserts nothing active or remote survives.  No UI backend
 is needed.
 
-Run directly: python3 test/test_htmlview_sanitizer.py   (exit 0 = pass)
+Run directly: python3 tests/test_htmlview_sanitizer.py   (exit 0 = pass)
 """
 
 import os

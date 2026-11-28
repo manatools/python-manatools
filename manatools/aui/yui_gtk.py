@@ -16,6 +16,7 @@ import os
 import logging
 from .yui_common import *
 from .backends.gtk import *
+from .backends.gtk.commongtk import _open_context_menu
 
 
 class YUIGtk:
@@ -411,6 +412,18 @@ class YApplicationGtk:
         """Indicate that this is not a text-mode (GTK) application."""
         return False
     
+    def openContextMenu(self, items) -> bool:
+        """Show a context menu for the widget that posted ContextMenuActivated.
+
+        items is a root YMenuItem or a list of YMenuItem. Non-blocking: a pick
+        arrives as YMenuEvent, a dismissal as a YWidgetEvent with reason
+        ContextMenuCancelled. Returns False if no menu was shown.
+        """
+        dlg = YDialogGtk.currentDialog(doThrow=False)
+        if dlg is None:
+            return False
+        return _open_context_menu(dlg, items)
+
     def busyCursor(self):
         """Set busy cursor (GTK implementation)."""
         current_dialog = YDialogGtk.currentDialog()
@@ -993,6 +1006,21 @@ class YWidgetFactoryGtk:
         """Create a read-only, hardened HTML view (GTK backend)."""
         from .backends.gtk.htmlviewgtk import YHtmlViewGtk
         return YHtmlViewGtk(parent, html)
+
+    def createChartPie(self, parent, label: str = ""):
+        """Create a pie / donut chart widget (GTK backend)."""
+        from .backends.gtk.chartpiegtk import YChartPieGtk
+        return YChartPieGtk(parent, label)
+
+    def createChartBar(self, parent, label: str = ""):
+        """Create a bar chart widget (GTK backend)."""
+        from .backends.gtk.chartbargtk import YChartBarGtk
+        return YChartBarGtk(parent, label)
+
+    def createChartGauge(self, parent, label: str = ""):
+        """Create a gauge (radial dial) widget (GTK backend)."""
+        from .backends.gtk.chartgaugegtk import YChartGaugeGtk
+        return YChartGaugeGtk(parent, label)
 
     def createCheckBoxFrame(self, parent, label: str = "", checked: bool = False):
         """Create a CheckBox Frame widget."""

@@ -10,7 +10,7 @@ Boots a dialog with MUI_BACKEND=web, then talks to the real server:
   are refused;
 - setHtml()/setAllowRemote() rotate the token and update the CSP.
 
-No browser needed.  Run directly: python3 test/test_htmlview_web_headless.py
+No browser needed.  Run directly: python3 tests/test_htmlview_web_headless.py
 (exit 0 = pass).
 """
 

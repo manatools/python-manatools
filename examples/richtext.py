@@ -7,7 +7,7 @@ Layout:
 - Label displays last activated link.
 - OK button closes the dialog.
 
-Run with: `python -m pytest -q test/test_richtext.py::test_richtext_example -s` or run directly.
+Run with: `python -m pytest -q examples/richtext.py::test_richtext_example -s` or run directly.
 """
 
 import os

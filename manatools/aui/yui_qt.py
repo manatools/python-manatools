@@ -9,7 +9,7 @@ import os
 import logging
 from .yui_common import *
 from .backends.qt import *
-from .backends.qt.commonqt import _resolve_icon, _setup_icon_theme
+from .backends.qt.commonqt import _resolve_icon, _setup_icon_theme, _open_context_menu
 
 class YUIQt:
     def __init__(self):
@@ -282,6 +282,18 @@ class YApplicationQt:
         """Indicate that this is not a text-mode (Qt) application."""
         return False
 
+    def openContextMenu(self, items) -> bool:
+        """Show a context menu for the widget that posted ContextMenuActivated.
+
+        items is a root YMenuItem or a list of YMenuItem. Non-blocking: a pick
+        arrives as YMenuEvent, a dismissal as a YWidgetEvent with reason
+        ContextMenuCancelled. Returns False if no menu was shown.
+        """
+        dlg = YDialogQt.currentDialog(doThrow=False)
+        if dlg is None:
+            return False
+        return _open_context_menu(dlg, items)
+
     def busyCursor(self):
         """Set busy cursor (Qt backend)."""
         try:
@@ -503,6 +515,18 @@ class YWidgetFactoryQt:
     def createHtmlView(self, parent, html: str = ""):
         """Create a read-only, hardened HTML view (Qt backend)."""
         return YHtmlViewQt(parent, html)
+
+    def createChartPie(self, parent, label: str = ""):
+        """Create a pie / donut chart widget."""
+        return YChartPieQt(parent, label)
+
+    def createChartBar(self, parent, label: str = ""):
+        """Create a bar chart widget."""
+        return YChartBarQt(parent, label)
+
+    def createChartGauge(self, parent, label: str = ""):
+        """Create a gauge (radial dial) widget."""
+        return YChartGaugeQt(parent, label)
 
     def createMenuBar(self, parent):
         """Create a MenuBar widget (Qt backend)."""
