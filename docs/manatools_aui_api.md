@@ -883,7 +883,7 @@ w.setLegendPosition(pos: YChartLegendPosition)
 w.legendPosition() -> YChartLegendPosition
 w.setShowPercent(show: bool = True)      # percent column in the legend
 w.showPercent()  -> bool
-w.setDonutRatio(ratio: float)            # hole radius / outer radius, clamped 0..0.9; 0 = pie
+w.setDonutRatio(ratio: float)            # hole radius / outer radius, 0..0.9; 0 = pie
 w.donutRatio()   -> float
 w.setCenterText(text: str)               # shown in the hole (donut mode only)
 w.centerText()   -> str
@@ -893,8 +893,9 @@ w.setSelectedSlice(index: int)           # highlight only, no event; -1 clears
 ```
 
 Invalid input raises: `ValueError` for negative/non-finite values, values
-beyond `YChartBase.MAX_VALUE` (±1e300, so sums and percentages stay finite)
-or a color that is not `#rrggbb`, `TypeError` for a `bool` value or non-int index,
+beyond `YChartBase.MAX_VALUE` (±1e300, so sums and percentages stay finite),
+a donut ratio outside 0..0.9 or a color that is not `#rrggbb`, `TypeError`
+for a `bool` value or ratio or a non-int index,
 `IndexError` for an index out of range. Zero-value slices stay in the legend
 but are not drawn; a chart with no slices (or a zero total) shows "No data".
 Slices without a color cycle through the palette (`YChartBase.PALETTE`). Every setter redraws; on the web
@@ -920,7 +921,7 @@ if ev.eventType() == yui.YEventType.WidgetEvent and ev.widget() == chart:
 | Web | Server-generated inline SVG + HTML legend (no script, labels escaped); clicks sent as `{slice: <index>}` |
 
 Demo: `examples/chartpie.py [web|qt|gtk|ncurses]`; headless checks:
-`tests/test_chartpie_{web,qt,gtk,curses}_headless.py`.
+`tests/test_chartpie_model_headless.py`, `tests/test_chartpie_{web,qt,gtk,curses}_headless.py`.
 
 ### 8.14d ChartBar
 
