@@ -52,64 +52,69 @@ def make(label, slices, ratio=0.0, pos=YChartLegendPosition.Right, center="", se
     app.processEvents()
     return c, w
 
-shots = []
-cases = [
-    ("Disk usage", [("System", 30), ("Home & stuff", 10, "#ff0000"), ("Free", 60)], 0, YChartLegendPosition.Right, "", 1),
-    ("Donut", [("a", 30), ("b", 10), ("c", 5), ("d", 55)], 0.55, YChartLegendPosition.Bottom, "100 GB", 3),
-    ("", [("one", 1)], 0, YChartLegendPosition.Hidden, "", -1),
-    ("Empty", [], 0, YChartLegendPosition.Right, "", -1),
-    ("Many", [(f"slice number {i}", i + 1) for i in range(30)], 0.3, YChartLegendPosition.Right, "", 5),
-]
-for args in cases:
-    c, w = make(*args)
-    shots.append(w.grab().toImage())
-img = QtGui.QImage(420, 260 * len(shots), QtGui.QImage.Format.Format_ARGB32)
-img.fill(QtGui.QColor("white"))
-p = QtGui.QPainter(img)
-for i, s in enumerate(shots):
-    p.drawImage(0, 260 * i, s)
-    p.setPen(QtGui.QColor("#888")); p.drawLine(0, 260 * i, 420, 260 * i)
-p.end()
-if len(sys.argv) > 1:
-    img.save(sys.argv[1])
+def main():
+    shots = []
+    cases = [
+        ("Disk usage", [("System", 30), ("Home & stuff", 10, "#ff0000"), ("Free", 60)], 0, YChartLegendPosition.Right, "", 1),
+        ("Donut", [("a", 30), ("b", 10), ("c", 5), ("d", 55)], 0.55, YChartLegendPosition.Bottom, "100 GB", 3),
+        ("", [("one", 1)], 0, YChartLegendPosition.Hidden, "", -1),
+        ("Empty", [], 0, YChartLegendPosition.Right, "", -1),
+        ("Many", [(f"slice number {i}", i + 1) for i in range(30)], 0.3, YChartLegendPosition.Right, "", 5),
+    ]
+    for args in cases:
+        c, w = make(*args)
+        shots.append(w.grab().toImage())
+    img = QtGui.QImage(420, 260 * len(shots), QtGui.QImage.Format.Format_ARGB32)
+    img.fill(QtGui.QColor("white"))
+    p = QtGui.QPainter(img)
+    for i, s in enumerate(shots):
+        p.drawImage(0, 260 * i, s)
+        p.setPen(QtGui.QColor("#888")); p.drawLine(0, 260 * i, 420, 260 * i)
+    p.end()
+    if len(sys.argv) > 1:
+        img.save(sys.argv[1])
 
-# -- interaction -------------------------------------------------------------
-c, w = make("Disk", [("a", 25), ("b", 25), ("c", 25), ("d", 25)], 0.0, YChartLegendPosition.Right)
-w.grab()  # force paint so layout is known
-cx, cy, r = w._center.x(), w._center.y(), w._radius
-check("layout: pie radius > 0", r > 20, r)
-QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(int(cx + r / 2), int(cy + r / 2)))
-check("click: bottom-right is slice b", c.selectedSlice() == 1 and len(posted) == 1, (c.selectedSlice(), len(posted)))
-row, idx = w._row_rects[3]
-QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=row.center().toPoint())
-check("click: legend row d", c.selectedSlice() == 3 and len(posted) == 2)
-QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(1, 1))
-check("click: outside does nothing", len(posted) == 2)
-w.setFocus()
-QTest.keyClick(w, QtCore.Qt.Key.Key_Right)
-check("key: right wraps to 0, no event", c.selectedSlice() == 0 and len(posted) == 2)
-QTest.keyClick(w, QtCore.Qt.Key.Key_Return)
-check("key: Enter activates", len(posted) == 3 and c.selectedSlice() == 0)
-c.setNotify(False)
-QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(int(cx - r / 2), int(cy + r / 2)))
-check("notify off: selects, no event", c.selectedSlice() == 2 and len(posted) == 3)
-c.setNotify(True)
-c.setEnabled(False)
-QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(int(cx + r / 2), int(cy - r / 2)))
-check("disabled: no event", len(posted) == 3)
-c.setEnabled(True)
-c.setDonutRatio(0.6)
-w.grab()
-QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(int(cx), int(cy)))
-check("donut: hole click ignored", len(posted) == 3)
-check("sizeHint sane", w.sizeHint().width() > 200 and w.minimumSizeHint().height() > 0, w.sizeHint())
+    # -- interaction -------------------------------------------------------------
+    c, w = make("Disk", [("a", 25), ("b", 25), ("c", 25), ("d", 25)], 0.0, YChartLegendPosition.Right)
+    w.grab()  # force paint so layout is known
+    cx, cy, r = w._center.x(), w._center.y(), w._radius
+    check("layout: pie radius > 0", r > 20, r)
+    QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(int(cx + r / 2), int(cy + r / 2)))
+    check("click: bottom-right is slice b", c.selectedSlice() == 1 and len(posted) == 1, (c.selectedSlice(), len(posted)))
+    row, idx = w._row_rects[3]
+    QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=row.center().toPoint())
+    check("click: legend row d", c.selectedSlice() == 3 and len(posted) == 2)
+    QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(1, 1))
+    check("click: outside does nothing", len(posted) == 2)
+    w.setFocus()
+    QTest.keyClick(w, QtCore.Qt.Key.Key_Right)
+    check("key: right wraps to 0, no event", c.selectedSlice() == 0 and len(posted) == 2)
+    QTest.keyClick(w, QtCore.Qt.Key.Key_Return)
+    check("key: Enter activates", len(posted) == 3 and c.selectedSlice() == 0)
+    c.setNotify(False)
+    QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(int(cx - r / 2), int(cy + r / 2)))
+    check("notify off: selects, no event", c.selectedSlice() == 2 and len(posted) == 3)
+    c.setNotify(True)
+    c.setEnabled(False)
+    QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(int(cx + r / 2), int(cy - r / 2)))
+    check("disabled: no event", len(posted) == 3)
+    c.setEnabled(True)
+    c.setDonutRatio(0.6)
+    w.grab()
+    QTest.mouseClick(w, QtCore.Qt.MouseButton.LeftButton, pos=QtCore.QPoint(int(cx), int(cy)))
+    check("donut: hole click ignored", len(posted) == 3)
+    check("sizeHint sane", w.sizeHint().width() > 200 and w.minimumSizeHint().height() > 0, w.sizeHint())
 
-from manatools.aui.backends.qt.chartpieqt import _plain_tooltip
-doc = QtGui.QTextDocument()
-doc.setHtml(_plain_tooltip('<b>pkg</b> & <img src="/etc/x.png">: 1'))
-check("tooltip: labels shown literally", doc.toPlainText() == '<b>pkg</b> & <img src="/etc/x.png">: 1',
-      doc.toPlainText())
-c, w = make("dense", [(f"s{i}", 1 + i % 7) for i in range(3000)])
-check("dense pie paints", not w.grab().isNull())
-print("FAILED: " + ", ".join(fails) if fails else "all passed")
-sys.exit(1 if fails else 0)
+    from manatools.aui.backends.qt.chartpieqt import _plain_tooltip
+    doc = QtGui.QTextDocument()
+    doc.setHtml(_plain_tooltip('<b>pkg</b> & <img src="/etc/x.png">: 1'))
+    check("tooltip: labels shown literally", doc.toPlainText() == '<b>pkg</b> & <img src="/etc/x.png">: 1',
+          doc.toPlainText())
+    c, w = make("dense", [(f"s{i}", 1 + i % 7) for i in range(3000)])
+    check("dense pie paints", not w.grab().isNull())
+    print("FAILED: " + ", ".join(fails) if fails else "all passed")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
