@@ -5,18 +5,21 @@
 No backend involved.  Locks down the setDonutRatio() contract: both limits
 (0.0 and MAX_DONUT_RATIO) are accepted and stored exactly; out-of-range and
 non-finite ratios raise ValueError, bool raises TypeError, and a rejected
-call leaves the ratio unchanged and does not redraw.
+call leaves the ratio unchanged and does not redraw.  Slice values accept
+real numbers only: strings such as "5", None and bool raise TypeError,
+with nothing changed (setSlices() validates everything first).
 
 Run directly: python3 tests/test_chartpie_model_headless.py (exit 0 = pass).
 """
 
 import os
 import sys
+from fractions import Fraction
 
 # allow running from repo root
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-from manatools.aui.yui_common import YChartPieBase  # noqa: E402
+from manatools.aui.yui_common import YChartPieBase, YChartSlice  # noqa: E402
 
 FAILURES = []
 
@@ -68,6 +71,9 @@ def main():
         (True, TypeError),
         (False, TypeError),
         (None, TypeError),
+        ("0.5", TypeError),
+        ("", TypeError),
+        ([0.5], TypeError),
     ]
     for ratio, expected in cases:
         before = Pie.redraws
@@ -80,6 +86,28 @@ def main():
         pie.setDonutRatio(0.95)
     except ValueError as e:
         check("message names the allowed range", "0..0.9" in str(e), str(e))
+
+    # -- slice values: real numbers only ----------------------------------------
+    pie.setSlices([("a", 1), ("b", 2.5), ("c", Fraction(1, 2))])
+    check("int, float and Fraction values accepted", [pie.slice(i).value() for i in range(3)] == [1.0, 2.5, 0.5])
+    try:
+        import numpy
+        pie.setSliceValue(0, numpy.float64(4.0))
+        check("numpy scalar accepted", pie.slice(0).value() == 4.0)
+    except ImportError:
+        pass
+    before = Pie.redraws
+    for name, fn in [
+        ("addSlice('5')", lambda: pie.addSlice("x", "5")),
+        ("addSlice(None)", lambda: pie.addSlice("x", None)),
+        ("addSlice(True)", lambda: pie.addSlice("x", True)),
+        ("setSliceValue('5')", lambda: pie.setSliceValue(0, "5")),
+        ("YChartSlice('5')", lambda: YChartSlice("x", "5")),
+        ("setSlices with a string value", lambda: pie.setSlices([("a", 1), ("b", "2")])),
+    ]:
+        check(f"rejected: {name} raises TypeError", error_of(fn) is TypeError, error_of(fn))
+    check("rejected values change nothing", pie.sliceCount() == 3 and pie.slice(0).value() in (1.0, 4.0)
+          and Pie.redraws == before, (pie.sliceCount(), Pie.redraws - before))
 
     print("FAILED: " + ", ".join(FAILURES) if FAILURES else "all passed")
     return 1 if FAILURES else 0
