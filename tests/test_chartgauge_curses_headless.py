@@ -91,8 +91,9 @@ def main():
     check("not stretchable vertically", not g.stretchable(YUIDimension.YD_VERT)
           and g.stretchable(YUIDimension.YD_HORIZ))
     check("title bold", lines[0] == "CPU" and win.attrs[0][0] & curses.A_BOLD)
+    # PDCurses (Windows) has no dim attribute: A_DIM is 0 there.
     check("value + subtitle", lines[1] == "72% load" and win.attrs[1][0] & curses.A_BOLD
-          and win.attrs[1][4] & curses.A_DIM, lines[1])
+          and (win.attrs[1][4] & curses.A_DIM or not curses.A_DIM), lines[1])
     bar = lines[3]
     check("bar: 72% filled", bar.count(BLOCK) == round(0.72 * 40) and bar.startswith(BLOCK), bar)
     check("bar: track after value", bar[30] == TRACK, bar)

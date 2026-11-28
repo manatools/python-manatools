@@ -112,7 +112,7 @@ def main():
     sixteen = [cc.chart_color(c, 16) for c in PALETTE]
     check("16 colors: distinct numbers, no bold", len({n for n, _b in sixteen}) == 8
           and not any(b for _n, b in sixteen), sixteen)
-    check("16 colors: bright yellow is 11", sixteen[3] == (11, False))
+    check("16 colors: bright yellow is 11", sixteen[3] == (cc._curses_color(11), False))
     for colors in (16, 88, 256):
         mapped = [cc.chart_color(c, colors) for c in PALETTE]
         check(f"{colors} colors: palette entries distinct", len(set(mapped)) == 8, mapped)
@@ -127,11 +127,22 @@ def main():
         mapped = [cc.chart_color(c, colors) for c in customs]
         check(f"{colors} colors: custom colors never black", all(n != curses.COLOR_BLACK for n, _b in mapped), mapped)
     check("custom: nearest xterm color on 16", [cc.chart_color(c, 16)[0] for c in customs]
-          == [8, 1, 10, 4, 15, 8, 13, 14], [cc.chart_color(c, 16) for c in customs])
+          == [cc._curses_color(n) for n in (8, 1, 10, 4, 15, 8, 13, 14)], [cc.chart_color(c, 16) for c in customs])
     check("custom: bright entries become bold on 8", cc.chart_color("#00ff00", 8) == (curses.COLOR_GREEN, True)
           and cc.chart_color("#0000aa", 8) == (curses.COLOR_BLUE, False)
           and cc.chart_color("#ffeeee", 8) == (curses.COLOR_WHITE, True))
-    check("custom: near-black dark red is dark grey", cc.chart_color("#200000", 16) == (8, False))
+    check("custom: near-black dark red is dark grey", cc.chart_color("#200000", 16) == (cc._curses_color(8), False))
+    # PDCurses (Windows) numbers the basic colors BGR: ANSI numbers must be
+    # translated, or red and blue (yellow and cyan) swap.
+    saved = cc._ANSI_ORDER
+    cc._ANSI_ORDER = (0, 4, 2, 6, 1, 5, 3, 7)
+    try:
+        bgr = (cc.chart_color("#d55e00", 16), cc.chart_color("#0072b2", 16), cc.chart_color("#f0e442", 16),
+               cc.chart_color("#ff0000", 16), cc.chart_color("#0000aa", 16), cc.chart_color("#ff0000", 8))
+        check("BGR curses: ANSI numbers translated", bgr == ((4, False), (1, False), (14, False),
+                                                           (12, False), (1, False), (4, True)), bgr)
+    finally:
+        cc._ANSI_ORDER = saved
     check("custom: dark grey is white on 8", cc.chart_color("#808080", 8) == (curses.COLOR_WHITE, False))
 
     # -- chart_color_attr ---------------------------------------------------
