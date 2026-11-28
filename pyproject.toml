@@ -32,6 +32,10 @@ include = [
    { path = "tools/po_build.py", format = "sdist" },
    { path = "share/**",    format = "sdist" },
    { path = "tools/**",    format = "sdist" },
+
+   # Sdist only: automated checks and runnable demos never go into the wheel.
+   { path = "tests",       format = "sdist" },
+   { path = "examples",    format = "sdist" },
 ]
 
 # NOTE: intentionally NO build hook here.
