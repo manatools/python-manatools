@@ -25,30 +25,30 @@ msgstr ""
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "Arrows=Move ENTER=Activate"
-msgstr ""
+msgstr "Fletxes = Moure RETORN = Activa"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "↑↓←→=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓←→ = Moure RETORN = Activa"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:98
 msgid "Up/Down=Move ENTER=Activate"
-msgstr ""
+msgstr "Amunt/Avall = Moure RETORN = Activa"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:99
 msgid "↑↓=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓ = Moure RETORN = Activa"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:184
 #: manatools/aui/backends/curses/chartpiecurses.py:146
 msgid "No data"
-msgstr ""
+msgstr "Sense dades"
 
 #: manatools/aui/backends/curses/chartgaugecurses.py:116
 msgid "ENTER=Activate"
-msgstr ""
+msgstr "RETORN = Activa"
 
 #: manatools/aui/backends/curses/checkboxcurses.py:144
 #: manatools/aui/backends/curses/checkboxframecurses.py:253
@@ -98,11 +98,11 @@ msgstr "F10=Surt"
 
 #: manatools/aui/backends/curses/dialogcurses.py:344
 msgid "F1=Help"
-msgstr ""
+msgstr "F1 = Ajuda"
 
 #: manatools/aui/backends/curses/dialogcurses.py:350
 msgid "F2=Menu"
-msgstr ""
+msgstr "F2 = Menú"
 
 #: manatools/aui/backends/curses/dialogcurses.py:365
 msgid "Focus"
@@ -145,11 +145,11 @@ msgstr "←→=Mou"
 
 #: manatools/aui/backends/curses/panedcurses.py:263
 msgid "+= Show pane"
-msgstr "Mostra el plafó"
+msgstr "Mostra el panell"
 
 #: manatools/aui/backends/curses/panedcurses.py:264
 msgid "-= Hide pane"
-msgstr "-= Amaga el plafó"
+msgstr "-= Amaga el panell"
 
 #: manatools/aui/backends/curses/pushbuttoncurses.py:197
 msgid "ENTER=Press"
@@ -227,19 +227,3 @@ msgstr "Diàleg d'ajuda"
 #: manatools/ui/helpdialog.py:90
 msgid "Quit"
 msgstr "Surt"
-
-#~ msgid "directory containing localization strings (developer only)"
-#~ msgstr ""
-#~ "directori que conté cadenes de localització (només per a desenvolupadors)"
-
-#~ msgid "show application version and exit"
-#~ msgstr "mostra la versió de l'aplicació i surt"
-
-#~ msgid "start using Gtk backend"
-#~ msgstr "comença a usar l'aplicació de fons Gtk"
-
-#~ msgid "start using Qt backend"
-#~ msgstr "comença a usar l'aplicació de fons de Qt"
-
-#~ msgid "start using ncurses backend"
-#~ msgstr "comença a usar l'aplicació de fons ncurses"
