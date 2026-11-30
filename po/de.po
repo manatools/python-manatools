@@ -4,7 +4,6 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 # Translators:
-# Klaus Christian Harke <k.c.harke@gmx.net>, 2026
 # psyca, 2026
 #
 #, fuzzy
@@ -25,30 +24,30 @@ msgstr ""
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "Arrows=Move ENTER=Activate"
-msgstr ""
+msgstr "Pfeiltasten=Bewegen ENTER=Aktivieren"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "↑↓←→=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓←→=Bewegen ENTER=Aktivieren"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:98
 msgid "Up/Down=Move ENTER=Activate"
-msgstr ""
+msgstr "Hoch/Runter=Bewegen ENTER=Aktivieren"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:99
 msgid "↑↓=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓=Bewegen ENTER=Aktivieren"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:184
 #: manatools/aui/backends/curses/chartpiecurses.py:146
 msgid "No data"
-msgstr ""
+msgstr "Keine Daten"
 
 #: manatools/aui/backends/curses/chartgaugecurses.py:116
 msgid "ENTER=Activate"
-msgstr ""
+msgstr "ENTER=Aktivieren"
 
 #: manatools/aui/backends/curses/checkboxcurses.py:144
 #: manatools/aui/backends/curses/checkboxframecurses.py:253
@@ -98,11 +97,11 @@ msgstr "F10=Beenden"
 
 #: manatools/aui/backends/curses/dialogcurses.py:344
 msgid "F1=Help"
-msgstr ""
+msgstr "F1=Hilfe"
 
 #: manatools/aui/backends/curses/dialogcurses.py:350
 msgid "F2=Menu"
-msgstr ""
+msgstr "F2=Menü"
 
 #: manatools/aui/backends/curses/dialogcurses.py:365
 msgid "Focus"
@@ -227,20 +226,3 @@ msgstr "Hilfedialog"
 #: manatools/ui/helpdialog.py:90
 msgid "Quit"
 msgstr "Beenden"
-
-#~ msgid "directory containing localization strings (developer only)"
-#~ msgstr ""
-#~ "Verzeichnis, das die Übersetzungszeichenfolgen enthält (nur für "
-#~ "Entwickler)"
-
-#~ msgid "show application version and exit"
-#~ msgstr "Programmversion anzeigen und beenden"
-
-#~ msgid "start using Gtk backend"
-#~ msgstr "starte mit Gtk Backend"
-
-#~ msgid "start using Qt backend"
-#~ msgstr "starte mit Qt Backend"
-
-#~ msgid "start using ncurses backend"
-#~ msgstr "starte mit ncurses Backend"

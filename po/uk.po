@@ -1,56 +1,53 @@
-# SOME DESCRIPTIVE TITLE.
 # Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
 # This file is distributed under the same license as the python-manatools package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 # Translators:
-# Yuri Chornoivan <yurchor@ukr.net>, 2026
+# SPDX-FileCopyrightText: 2026 Yuri Chornoivan <yurchor@ukr.net>
 #
-#, fuzzy
 msgid ""
 msgstr ""
 "Project-Id-Version: python-manatools 0.xx\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-28 13:03+0100\n"
-"PO-Revision-Date: 2020-09-06 07:17+0000\n"
-"Last-Translator: Yuri Chornoivan <yurchor@ukr.net>, 2026\n"
-"Language-Team: Ukrainian (https://app.transifex.com/MageiaLinux/teams/9361/"
-"uk/)\n"
+"PO-Revision-Date: 2026-11-29 19:32+0200\n"
+"Last-Translator: Yuri Chornoivan <yurchor@ukr.net>\n"
+"Language-Team: Ukrainian <trans-uk@lists.fedoraproject.org>\n"
 "Language: uk\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != "
-"11 ? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % "
-"100 > 14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || "
-"(n % 100 >=11 && n % 100 <=14 )) ? 2: 3);\n"
+"Plural-Forms: nplurals=4; plural=(n % 1 == 0 && n % 10 == 1 && n % 100 != 11 "
+"? 0 : n % 1 == 0 && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > "
+"14) ? 1 : n % 1 == 0 && (n % 10 ==0 || (n % 10 >=5 && n % 10 <=9) || (n % 100"
+" >=11 && n % 100 <=14 )) ? 2: 3);\n"
+"X-Generator: Lokalize 25.12.1\n"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "Arrows=Move ENTER=Activate"
-msgstr ""
+msgstr "Стрілки=Перейти ENTER=Активувати"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "↑↓←→=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓←→=Перейти ENTER=Активувати"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:98
 msgid "Up/Down=Move ENTER=Activate"
-msgstr ""
+msgstr "Вгору/Вниз=Перейти ENTER=Активувати"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:99
 msgid "↑↓=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓=Перейти ENTER=Активувати"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:184
 #: manatools/aui/backends/curses/chartpiecurses.py:146
 msgid "No data"
-msgstr ""
+msgstr "Немає даних"
 
 #: manatools/aui/backends/curses/chartgaugecurses.py:116
 msgid "ENTER=Activate"
-msgstr ""
+msgstr "ENTER=Активувати"
 
 #: manatools/aui/backends/curses/checkboxcurses.py:144
 #: manatools/aui/backends/curses/checkboxframecurses.py:253
@@ -100,11 +97,11 @@ msgstr "F10=Вийти"
 
 #: manatools/aui/backends/curses/dialogcurses.py:344
 msgid "F1=Help"
-msgstr ""
+msgstr "F1=Довідка"
 
 #: manatools/aui/backends/curses/dialogcurses.py:350
 msgid "F2=Menu"
-msgstr ""
+msgstr "F2=Меню"
 
 #: manatools/aui/backends/curses/dialogcurses.py:365
 msgid "Focus"
