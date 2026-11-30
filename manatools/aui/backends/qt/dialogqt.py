@@ -43,6 +43,9 @@ class YDialogQt(YSingleChildContainerWidget):
         self._qwidget = None
         self._event_result = None
         self._qt_event_loop = None
+        # Set when the window is closed while no waitForEvent() loop is running,
+        # so the next waitForEvent() can still deliver the YCancelEvent.
+        self._cancel_pending = False
         # SIGINT handling state
         self._sigint_r = None
         self._sigint_w = None
@@ -514,6 +517,13 @@ class YDialogQt(YSingleChildContainerWidget):
     def _post_event(self, event):
         """Internal: post an event to this dialog and quit local event loop if running."""
         self._event_result = event
+        if isinstance(event, YCancelEvent) and not (
+                self._qt_event_loop is not None and self._qt_event_loop.isRunning()):
+            # No nested loop is running (the caller is busy between two
+            # waitForEvent() calls, or Qt delivers the close from the
+            # processEvents() at waitForEvent() entry): _event_result is reset
+            # on the next waitForEvent(), so remember the cancel separately.
+            self._cancel_pending = True
         if self._qt_event_loop is not None and self._qt_event_loop.isRunning():
             self._qt_event_loop.quit()
 
@@ -534,6 +544,13 @@ class YDialogQt(YSingleChildContainerWidget):
         app = QtWidgets.QApplication.instance()
         if app:
             app.processEvents()
+
+        if self._cancel_pending:
+            # The window was closed while no event loop was running: deliver
+            # the cancel now instead of silently dropping it.
+            self._cancel_pending = False
+            self._event_result = None
+            return YCancelEvent()
 
         self._event_result = None
         loop = QtCore.QEventLoop()
