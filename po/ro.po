@@ -27,30 +27,30 @@ msgstr ""
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "Arrows=Move ENTER=Activate"
-msgstr ""
+msgstr "Săgeți = Deplasare ENTER = Activare"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "↑↓←→=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓←→=Deplasare ENTER=Activare"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:98
 msgid "Up/Down=Move ENTER=Activate"
-msgstr ""
+msgstr "Sus/Jos=Deplasare ENTER=Activare"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:99
 msgid "↑↓=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓=Deplasare ENTER=Activare"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:184
 #: manatools/aui/backends/curses/chartpiecurses.py:146
 msgid "No data"
-msgstr ""
+msgstr "Nicio dată"
 
 #: manatools/aui/backends/curses/chartgaugecurses.py:116
 msgid "ENTER=Activate"
-msgstr ""
+msgstr "ENTER=Activare"
 
 #: manatools/aui/backends/curses/checkboxcurses.py:144
 #: manatools/aui/backends/curses/checkboxframecurses.py:253
@@ -100,11 +100,11 @@ msgstr "F10=Ieșire"
 
 #: manatools/aui/backends/curses/dialogcurses.py:344
 msgid "F1=Help"
-msgstr ""
+msgstr "F1=Ajutor"
 
 #: manatools/aui/backends/curses/dialogcurses.py:350
 msgid "F2=Menu"
-msgstr ""
+msgstr "F2=Meniu"
 
 #: manatools/aui/backends/curses/dialogcurses.py:365
 msgid "Focus"
@@ -229,19 +229,3 @@ msgstr "Dialog pentru ajutor"
 #: manatools/ui/helpdialog.py:90
 msgid "Quit"
 msgstr "Ieșire"
-
-#~ msgid "directory containing localization strings (developer only)"
-#~ msgstr ""
-#~ "director care conține șiruri de localizare (doar pentru dezvoltatori)"
-
-#~ msgid "show application version and exit"
-#~ msgstr "afișează versiunea aplicației și iese"
-
-#~ msgid "start using Gtk backend"
-#~ msgstr "folosiți backend-ul Gtk"
-
-#~ msgid "start using Qt backend"
-#~ msgstr "folosiți backend-ul Qt"
-
-#~ msgid "start using ncurses backend"
-#~ msgstr "folosiți backend-ul ncurses"
