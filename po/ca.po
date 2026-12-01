@@ -12,7 +12,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: python-manatools 0.xx\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-27 20:18+0200\n"
+"POT-Creation-Date: 2026-11-28 13:03+0100\n"
 "PO-Revision-Date: 2020-09-06 07:17+0000\n"
 "Last-Translator: Davidmp <medipas@gmail.com>, 2026\n"
 "Language-Team: Catalan (https://app.transifex.com/MageiaLinux/teams/9361/"
@@ -23,101 +23,115 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: manatools/args.py:28
-msgid "start using Gtk backend"
-msgstr "comença a usar l'aplicació de fons Gtk"
+#: manatools/aui/backends/curses/chartbarcurses.py:119
+msgid "Arrows=Move ENTER=Activate"
+msgstr "Fletxes = Moure RETORN = Activa"
 
-#: manatools/args.py:29
-msgid "start using ncurses backend"
-msgstr "comença a usar l'aplicació de fons ncurses"
+#: manatools/aui/backends/curses/chartbarcurses.py:119
+msgid "↑↓←→=Move ENTER=Activate"
+msgstr "↑↓←→ = Moure RETORN = Activa"
 
-#: manatools/args.py:30
-msgid "start using Qt backend"
-msgstr "comença a usar l'aplicació de fons de Qt"
+#: manatools/aui/backends/curses/chartbarcurses.py:120
+#: manatools/aui/backends/curses/chartpiecurses.py:98
+msgid "Up/Down=Move ENTER=Activate"
+msgstr "Amunt/Avall = Moure RETORN = Activa"
 
-#: manatools/args.py:33
-msgid "directory containing localization strings (developer only)"
-msgstr ""
-"directori que conté cadenes de localització (només per a desenvolupadors)"
+#: manatools/aui/backends/curses/chartbarcurses.py:120
+#: manatools/aui/backends/curses/chartpiecurses.py:99
+msgid "↑↓=Move ENTER=Activate"
+msgstr "↑↓ = Moure RETORN = Activa"
 
-#: manatools/args.py:34
-msgid "show application version and exit"
-msgstr "mostra la versió de l'aplicació i surt"
+#: manatools/aui/backends/curses/chartbarcurses.py:184
+#: manatools/aui/backends/curses/chartpiecurses.py:146
+msgid "No data"
+msgstr "Sense dades"
 
-#: manatools/aui/backends/curses/checkboxcurses.py:139
-#: manatools/aui/backends/curses/checkboxframecurses.py:248
-#: manatools/aui/backends/curses/selectionboxcurses.py:349
-#: manatools/aui/backends/curses/tablecurses.py:461
+#: manatools/aui/backends/curses/chartgaugecurses.py:116
+msgid "ENTER=Activate"
+msgstr "RETORN = Activa"
+
+#: manatools/aui/backends/curses/checkboxcurses.py:144
+#: manatools/aui/backends/curses/checkboxframecurses.py:253
+#: manatools/aui/backends/curses/selectionboxcurses.py:368
+#: manatools/aui/backends/curses/tablecurses.py:467
 msgid "SPACE=Toggle"
 msgstr "ESPAI=Commuta"
 
-#: manatools/aui/backends/curses/comboboxcurses.py:316
+#: manatools/aui/backends/curses/comboboxcurses.py:321
 #: manatools/aui/backends/curses/menubarcurses.py:660
-#: manatools/aui/backends/curses/selectionboxcurses.py:349
-#: manatools/aui/backends/curses/selectionboxcurses.py:350
-#: manatools/aui/backends/curses/tablecurses.py:461
-#: manatools/aui/backends/curses/treecurses.py:661
+#: manatools/aui/backends/curses/selectionboxcurses.py:368
+#: manatools/aui/backends/curses/selectionboxcurses.py:369
+#: manatools/aui/backends/curses/tablecurses.py:467
+#: manatools/aui/backends/curses/treecurses.py:667
 msgid "ENTER=Select"
 msgstr "RETORN=Seleccionar"
 
-#: manatools/aui/backends/curses/comboboxcurses.py:316
+#: manatools/aui/backends/curses/comboboxcurses.py:321
 #: manatools/aui/backends/curses/menubarcurses.py:660
 msgid "ESC=Close"
 msgstr "ESC=Tanca"
 
-#: manatools/aui/backends/curses/comboboxcurses.py:316
-#: manatools/aui/backends/curses/selectionboxcurses.py:349
-#: manatools/aui/backends/curses/selectionboxcurses.py:350
-#: manatools/aui/backends/curses/tablecurses.py:461
-#: manatools/aui/backends/curses/treecurses.py:661
+#: manatools/aui/backends/curses/comboboxcurses.py:321
+#: manatools/aui/backends/curses/selectionboxcurses.py:368
+#: manatools/aui/backends/curses/selectionboxcurses.py:369
+#: manatools/aui/backends/curses/tablecurses.py:467
+#: manatools/aui/backends/curses/treecurses.py:667
 msgid "↑↓=Move"
 msgstr "↑↓=Mou"
 
-#: manatools/aui/backends/curses/comboboxcurses.py:317
+#: manatools/aui/backends/curses/comboboxcurses.py:322
 #: manatools/aui/backends/curses/menubarcurses.py:661
 msgid "SPACE=Open"
 msgstr "ESPAI=Obre"
 
-#: manatools/aui/backends/curses/dialogcurses.py:323
+#: manatools/aui/backends/curses/dialogcurses.py:331
 msgid "TAB=Next"
 msgstr "TAB=Següent"
 
-#: manatools/aui/backends/curses/dialogcurses.py:324
+#: manatools/aui/backends/curses/dialogcurses.py:332
 msgid "Shift-TAB=Prev"
 msgstr "Maj.-TAB=Anterior"
 
-#: manatools/aui/backends/curses/dialogcurses.py:325
+#: manatools/aui/backends/curses/dialogcurses.py:333
 msgid "F10=Quit"
 msgstr "F10=Surt"
 
-#: manatools/aui/backends/curses/dialogcurses.py:347
+#: manatools/aui/backends/curses/dialogcurses.py:344
+msgid "F1=Help"
+msgstr "F1 = Ajuda"
+
+#: manatools/aui/backends/curses/dialogcurses.py:350
+msgid "F2=Menu"
+msgstr "F2 = Menú"
+
+#: manatools/aui/backends/curses/dialogcurses.py:365
 msgid "Focus"
 msgstr "Focus"
 
-#: manatools/aui/backends/curses/dumbtabcurses.py:179
+#: manatools/aui/backends/curses/dumbtabcurses.py:183
 msgid "←→=Switch"
 msgstr "←→=Canvia"
 
-#: manatools/aui/backends/curses/inputfieldcurses.py:222
+#: manatools/aui/backends/curses/inputfieldcurses.py:227
 msgid "Type to edit"
 msgstr "Escriviu per editar"
 
-#: manatools/aui/backends/curses/intfieldcurses.py:281
-#: manatools/aui/backends/curses/slidercurses.py:248
+#: manatools/aui/backends/curses/intfieldcurses.py:286
+#: manatools/aui/backends/curses/slidercurses.py:253
 msgid "ENTER=Confirm"
 msgstr "RETORN=Confirma-ho"
 
-#: manatools/aui/backends/curses/intfieldcurses.py:281
-#: manatools/aui/backends/curses/slidercurses.py:248
+#: manatools/aui/backends/curses/intfieldcurses.py:286
+#: manatools/aui/backends/curses/slidercurses.py:253
 msgid "ESC=Cancel"
 msgstr "ESC=Cancel·la"
 
-#: manatools/aui/backends/curses/intfieldcurses.py:281
-#: manatools/aui/backends/curses/slidercurses.py:248
+#: manatools/aui/backends/curses/intfieldcurses.py:286
+#: manatools/aui/backends/curses/slidercurses.py:253
 msgid "digits=Edit"
 msgstr "digits=Edita"
 
-#: manatools/aui/backends/curses/intfieldcurses.py:282
+#: manatools/aui/backends/curses/intfieldcurses.py:287
 msgid "↑↓=Adjust"
 msgstr "↑↓=Ajusta"
 
@@ -129,87 +143,87 @@ msgstr "↑↓←→=Navega"
 msgid "←→=Move"
 msgstr "←→=Mou"
 
-#: manatools/aui/backends/curses/panedcurses.py:237
+#: manatools/aui/backends/curses/panedcurses.py:263
 msgid "+= Show pane"
-msgstr "Mostra el plafó"
+msgstr "Mostra el panell"
 
-#: manatools/aui/backends/curses/panedcurses.py:238
+#: manatools/aui/backends/curses/panedcurses.py:264
 msgid "-= Hide pane"
-msgstr "-= Amaga el plafó"
+msgstr "-= Amaga el panell"
 
-#: manatools/aui/backends/curses/pushbuttoncurses.py:192
+#: manatools/aui/backends/curses/pushbuttoncurses.py:197
 msgid "ENTER=Press"
 msgstr "RETRON=Prem"
 
-#: manatools/aui/backends/curses/radiobuttoncurses.py:160
+#: manatools/aui/backends/curses/radiobuttoncurses.py:172
 msgid "SPACE=Select"
 msgstr "ESPAI=Selecciona"
 
-#: manatools/aui/backends/curses/slidercurses.py:249
+#: manatools/aui/backends/curses/slidercurses.py:254
 msgid "←→=Adjust"
 msgstr "←→=Ajusta"
 
-#: manatools/aui/backends/curses/treecurses.py:661
+#: manatools/aui/backends/curses/treecurses.py:667
 msgid "SPACE=Expand"
 msgstr "ESPAI=Expandeix"
 
-#: manatools/ui/common.py:183 manatools/ui/common.py:259
-#: manatools/ui/common.py:324 manatools/ui/common.py:406
+#: manatools/ui/common.py:185 manatools/ui/common.py:268
+#: manatools/ui/common.py:334 manatools/ui/common.py:423
 msgid "&Ok"
 msgstr "D'ac&ord"
 
-#: manatools/ui/common.py:407
+#: manatools/ui/common.py:424
 msgid "&Cancel"
 msgstr "&Cancel·la"
 
-#: manatools/ui/common.py:496
+#: manatools/ui/common.py:520
 msgid "&Yes"
 msgstr "&Sí"
 
-#: manatools/ui/common.py:497
+#: manatools/ui/common.py:521
 msgid "&No"
 msgstr "&No"
 
-#: manatools/ui/common.py:649
+#: manatools/ui/common.py:673
 msgid "About"
 msgstr "Quant a"
 
-#: manatools/ui/common.py:675
+#: manatools/ui/common.py:699
 msgid "Logo"
 msgstr "Logotip"
 
-#: manatools/ui/common.py:705
+#: manatools/ui/common.py:729
 msgid "Description"
 msgstr "Descripció"
 
-#: manatools/ui/common.py:707
+#: manatools/ui/common.py:731
 msgid "Authors"
 msgstr "Autors"
 
-#: manatools/ui/common.py:709 manatools/ui/common.py:813
+#: manatools/ui/common.py:733 manatools/ui/common.py:837
 msgid "Information"
 msgstr "Informació"
 
-#: manatools/ui/common.py:711 manatools/ui/common.py:824
+#: manatools/ui/common.py:735 manatools/ui/common.py:848
 msgid "Credits"
 msgstr "Crèdits"
 
-#: manatools/ui/common.py:785
+#: manatools/ui/common.py:809
 msgid "&Info"
 msgstr "&Informació"
 
-#: manatools/ui/common.py:787
+#: manatools/ui/common.py:811
 msgid "&Credits"
 msgstr "&Crèdits"
 
-#: manatools/ui/common.py:791
+#: manatools/ui/common.py:815
 msgid "C&lose"
 msgstr "&Tanca"
 
-#: manatools/ui/helpdialog.py:33
+#: manatools/ui/helpdialog.py:28
 msgid "Help dialog"
 msgstr "Diàleg d'ajuda"
 
-#: manatools/ui/helpdialog.py:95
+#: manatools/ui/helpdialog.py:90
 msgid "Quit"
 msgstr "Surt"

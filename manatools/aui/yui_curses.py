@@ -10,6 +10,7 @@ import time
 import logging
 from .yui_common import *
 from .backends.curses import *
+from .backends.curses.commoncurses import _curses_open_context_menu
 
 class YUICurses:
     def __init__(self):
@@ -28,7 +29,10 @@ class YUICurses:
             self._stdscr = curses.initscr()
             curses.noecho()
             curses.cbreak()
-            curses.curs_set(1)  # Show cursor
+            try:
+                curses.curs_set(1)  # Show cursor
+            except curses.error:
+                pass                # no cursor visibility control (e.g. vt100)
             self._stdscr.keypad(True)
             # Explicitly map Shift+Tab (\033[Z) to KEY_BTAB so it works on
             # Linux VT consoles (TERM=linux), whose terminfo has no kcbt entry.
@@ -41,13 +45,17 @@ class YUICurses:
             # Enable colors if available
             if curses.has_colors():
                 curses.start_color()
-                curses.use_default_colors()
+                try:
+                    curses.use_default_colors()
+                    background = -1
+                except curses.error:
+                    background = curses.COLOR_BLACK     # no default colors
                 self._colors_initialized = True
                 # Define some color pairs
                 curses.init_pair(1, curses.COLOR_WHITE, curses.COLOR_BLUE)
-                curses.init_pair(2, curses.COLOR_YELLOW, -1)
-                curses.init_pair(3, curses.COLOR_GREEN, -1)
-                curses.init_pair(4, curses.COLOR_RED, -1)
+                curses.init_pair(2, curses.COLOR_YELLOW, background)
+                curses.init_pair(3, curses.COLOR_GREEN, background)
+                curses.init_pair(4, curses.COLOR_RED, background)
         except Exception as e:
             print(f"Error initializing curses: {e}")
             self._cleanup_curses()
@@ -59,7 +67,10 @@ class YUICurses:
                 curses.nocbreak()
                 self._stdscr.keypad(False)
                 curses.echo()
-                curses.curs_set(1)
+                try:
+                    curses.curs_set(1)
+                except curses.error:
+                    pass
                 curses.endwin()
         except:
             pass
@@ -283,6 +294,18 @@ class YApplicationCurses:
     def isTextMode(self) -> bool:
         """Indicate that this is a text-mode (ncurses) application."""
         return True
+
+    def openContextMenu(self, items) -> bool:
+        """Show a context menu for the widget that posted ContextMenuActivated.
+
+        items is a root YMenuItem or a list of YMenuItem. Non-blocking: a pick
+        arrives as YMenuEvent, a dismissal as a YWidgetEvent with reason
+        ContextMenuCancelled. Returns False if no menu was shown.
+        """
+        dlg = YDialogCurses.currentDialog(doThrow=False)
+        if dlg is None:
+            return False
+        return _curses_open_context_menu(dlg, items)
 
     def busyCursor(self):
         """Set busy cursor (not applicable in ncurses)."""
@@ -607,6 +630,22 @@ class YWidgetFactoryCurses:
     def createRichText(self, parent, text: str = "", plainTextMode: bool = False):
         """Create a RichText widget (curses backend)."""
         return YRichTextCurses(parent, text, plainTextMode)
+
+    def createHtmlView(self, parent, html: str = ""):
+        """Create a read-only HTML view rendered as text (curses backend)."""
+        return YHtmlViewCurses(parent, html)
+
+    def createChartPie(self, parent, label: str = ""):
+        """Create a pie chart (shown as a bar list in a terminal)."""
+        return YChartPieCurses(parent, label)
+
+    def createChartBar(self, parent, label: str = ""):
+        """Create a bar chart (always horizontal block bars in a terminal)."""
+        return YChartBarCurses(parent, label)
+
+    def createChartGauge(self, parent, label: str = ""):
+        """Create a gauge (a horizontal meter in a terminal)."""
+        return YChartGaugeCurses(parent, label)
 
     def createMenuBar(self, parent):
         """Create a MenuBar widget (curses backend)."""

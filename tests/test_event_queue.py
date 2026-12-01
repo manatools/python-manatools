@@ -20,7 +20,7 @@ For each backend:
 
 Qt runs offscreen, GTK only with a display, web headless, ncurses on a
 pseudo terminal.  Each backend runs in its own process.
-Run directly: python3 test/test_event_queue.py (exit 0 = pass).
+Run directly: python3 tests/test_event_queue.py (exit 0 = pass).
 """
 
 import logging

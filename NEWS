@@ -1,6 +1,9 @@
 Python-manatools
 ================
 0.99.4
+   - Added YChartPie, YChartBar and YChartGauge chart widgets for all backends (Matteo Pasotti)
+   - Added ContextMenu (Matteo Pasotti)
+   - Improved localization management to make it available to applications (also locally)
    - Qt, GTK, ncurses: events posted while the application is busy, or several in one loop
      pass, are no longer lost; waitForEvent() returns them in order. Events from widgets
      disabled or removed meanwhile are dropped.

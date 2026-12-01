@@ -2,13 +2,14 @@
 Qt backend implementation for YUI
 """
 
+import atexit
 import sys
 from PySide6 import QtWidgets, QtCore, QtGui
 import os
 import logging
 from .yui_common import *
 from .backends.qt import *
-from .backends.qt.commonqt import _resolve_icon
+from .backends.qt.commonqt import _resolve_icon, _open_context_menu
 
 class YUIQt:
     def __init__(self):
@@ -17,6 +18,12 @@ class YUIQt:
         # Ensure QApplication exists
         self._qapp = QtWidgets.QApplication.instance()
         if not self._qapp:
+            # QtWebEngine (YHtmlView) can only be loaded lazily if contexts
+            # are shared before the application object exists.
+            try:
+                QtCore.QCoreApplication.setAttribute(QtCore.Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+            except Exception:
+                pass
             self._qapp = QtWidgets.QApplication(sys.argv)
         self._application = YApplicationQt()
         # logger for the backend manager
@@ -24,6 +31,18 @@ class YUIQt:
             self._logger = logging.getLogger(f"manatools.aui.qt.{self.__class__.__name__}")
         except Exception:
             self._logger = logging.getLogger("manatools.aui.qt.YUIQt")
+        # Popups are destroyed with deleteLater(): without a later event loop
+        # they would die during interpreter teardown, after QApplication,
+        # which crashes QtWebEngine (YHtmlView).
+        atexit.register(self._flush_deferred_deletes)
+
+    def _flush_deferred_deletes(self):
+        """Run pending deleteLater() deletions now."""
+        try:
+            if self._qapp:
+                QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.Type.DeferredDelete.value)
+        except Exception:
+            self._logger.debug("deferred deletes flush failed", exc_info=True)
 
     def widgetFactory(self):
         return self._widget_factory
@@ -44,14 +63,15 @@ class YUIQt:
         """Release UI resources on application exit.
 
         Provided for parity with the other backends (applications call it
-        unconditionally); Qt tears itself down, so only pending events are
-        flushed here.
+        unconditionally); Qt tears itself down, so only pending events and
+        deletions are flushed here.
         """
         try:
             if self._qapp:
                 self._qapp.processEvents()
         except Exception:
             self._logger.debug("shutdown: processEvents failed", exc_info=True)
+        self._flush_deferred_deletes()
 
 class YApplicationQt:
     def __init__(self):
@@ -260,6 +280,18 @@ class YApplicationQt:
     def isTextMode(self) -> bool:
         """Indicate that this is not a text-mode (Qt) application."""
         return False
+
+    def openContextMenu(self, items) -> bool:
+        """Show a context menu for the widget that posted ContextMenuActivated.
+
+        items is a root YMenuItem or a list of YMenuItem. Non-blocking: a pick
+        arrives as YMenuEvent, a dismissal as a YWidgetEvent with reason
+        ContextMenuCancelled. Returns False if no menu was shown.
+        """
+        dlg = YDialogQt.currentDialog(doThrow=False)
+        if dlg is None:
+            return False
+        return _open_context_menu(dlg, items)
 
     def busyCursor(self):
         """Set busy cursor (Qt backend)."""
@@ -478,6 +510,22 @@ class YWidgetFactoryQt:
     def createRichText(self, parent, text: str = "", plainTextMode: bool = False):
         """Create a RichText widget (Qt backend)."""
         return YRichTextQt(parent, text, plainTextMode)
+
+    def createHtmlView(self, parent, html: str = ""):
+        """Create a read-only, hardened HTML view (Qt backend)."""
+        return YHtmlViewQt(parent, html)
+
+    def createChartPie(self, parent, label: str = ""):
+        """Create a pie / donut chart widget."""
+        return YChartPieQt(parent, label)
+
+    def createChartBar(self, parent, label: str = ""):
+        """Create a bar chart widget."""
+        return YChartBarQt(parent, label)
+
+    def createChartGauge(self, parent, label: str = ""):
+        """Create a gauge (radial dial) widget."""
+        return YChartGaugeQt(parent, label)
 
     def createMenuBar(self, parent):
         """Create a MenuBar widget (Qt backend)."""

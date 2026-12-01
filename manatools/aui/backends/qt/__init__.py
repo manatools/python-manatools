@@ -15,6 +15,10 @@ from .progressbarqt import YProgressBarQt
 from .radiobuttonqt import YRadioButtonQt
 from .tableqt import YTableQt
 from .richtextqt import YRichTextQt
+from .htmlviewqt import YHtmlViewQt
+from .chartpieqt import YChartPieQt
+from .chartbarqt import YChartBarQt
+from .chartgaugeqt import YChartGaugeQt
 from .menubarqt import YMenuBarQt
 from .replacepointqt import YReplacePointQt
 from .intfieldqt import YIntFieldQt
@@ -47,6 +51,10 @@ __all__ = [
     "YRadioButtonQt",
     "YTableQt",
     "YRichTextQt",
+    "YHtmlViewQt",
+    "YChartPieQt",
+    "YChartBarQt",
+    "YChartGaugeQt",
     "YMenuBarQt",
     "YReplacePointQt",
     "YIntFieldQt",
