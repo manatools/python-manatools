@@ -49,6 +49,21 @@ class YTableWeb(YSelectionWidget):
                 else:
                     self._selected_items.append(row)
 
+    def _handle_row_activated(self, index):
+        """Handle a double click on a row from the browser: post Activated.
+
+        *index* is untrusted: anything but a valid row index is ignored.
+        """
+        if isinstance(index, bool) or not isinstance(index, int):
+            return
+        if not (0 <= index < len(self._rows)) or not self.isEnabled():
+            return
+        if not self._multi_selection:
+            self._selected_items = [self._rows[index]]
+        dlg = self.findDialog()
+        if dlg is not None and self.notify():
+            dlg._post_event(YWidgetEvent(self, YEventReason.Activated))
+
     def _context_menu_select(self, ref):
         """Context-menu adapter: right-click on row *ref* (absolute row index).
 
