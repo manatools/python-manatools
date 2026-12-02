@@ -369,6 +369,29 @@ class _CheckBoxColumnDelegate(QtWidgets.QStyledItemDelegate):
         return bool(model.setData(index, new_state, QtCore.Qt.CheckStateRole))
 
 
+class _ActivateKeyFilter(QtCore.QObject):
+    """Return/Enter on the current row of a table view activates it."""
+
+    def __init__(self, owner, view):
+        super().__init__(view)
+        self._owner = owner
+        self._view = view
+
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.Type.KeyPress and event.key() in (
+                QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter):
+            index = self._view.currentIndex()
+            sel = self._view.selectionModel()
+            if index.isValid() and sel is not None and sel.isRowSelected(
+                    index.row(), index.parent()):
+                # column 0 unless it holds a checkbox: the key is about the row
+                self._owner._on_row_activated(index.siblingAtColumn(
+                    next((c for c in range(self._view.model().columnCount())
+                          if not self._owner._header_is_checkbox(c)), 0)))
+                return True
+        return False
+
+
 class YTableQt(YSelectionWidget):
     """
     Qt backend for YTable.
@@ -483,6 +506,16 @@ class YTableQt(YSelectionWidget):
         except Exception as exc:
             self._logger.debug("_create_backend_widget: selectionChanged connect failed: %s", exc)
         _install_context_menu_filter(self, view)
+
+        # A double click, or Return/Enter on the current row, activates it.
+        # Not QAbstractItemView.activated: with the single-click style hint
+        # it also fires on a plain click.
+        try:
+            view.doubleClicked.connect(self._on_row_activated)
+            self._activate_filter = _ActivateKeyFilter(self, view)
+            view.installEventFilter(self._activate_filter)
+        except Exception as exc:
+            self._logger.debug("_create_backend_widget: activation setup failed: %s", exc)
 
         # Apply initial state.
         try:
@@ -633,6 +666,20 @@ class YTableQt(YSelectionWidget):
                 pass
         except Exception as exc:
             self._logger.debug("_on_selection_changed: %s", exc)
+
+    def _on_row_activated(self, index):
+        """Post Activated for the row at *index* (double click or Enter)."""
+        try:
+            if index is None or not index.isValid() or not self.notify():
+                return
+            # a double click on a checkbox cell is two toggles, not an activation
+            if self._header_is_checkbox(index.column()):
+                return
+            dlg = self.findDialog()
+            if dlg is not None:
+                dlg._post_event(YWidgetEvent(self, YEventReason.Activated))
+        except Exception as exc:
+            self._logger.debug("_on_row_activated: %s", exc)
 
     # ------------------------------------------------------------------
     # Public API
