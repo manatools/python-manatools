@@ -773,6 +773,8 @@ w.selectedItem()  -> YTableItem | None
 w.selectedItems() -> list[YTableItem]
 ```
 
+With `setNotify(True)`, selecting a row posts a `YWidgetEvent` with reason `SelectionChanged`, and activating one posts `Activated`: a double click, or Return/Enter on the selected row (in NCurses, Enter on the row that is selected already; in the browser, a double click only). In single-selection mode the activated row is the selected one, so the handler can use `selectedItem()`. A double click on a checkbox cell does not activate.
+
 Tables, trees and selection boxes support right-click context menus via `setNotifyContextMenu()` (§5) and `app.openContextMenu()` (§7).
 
 ### 8.14 RichText
