@@ -63,6 +63,9 @@ class YDialogGtk(YSingleChildContainerWidget):
         self._is_open = False
         self._window = None
         self._event_result = None
+        # Set when the window is closed while no waitForEvent() loop is running,
+        # so the next waitForEvent() can still deliver the YCancelEvent.
+        self._cancel_pending = False
         self._glib_loop = None
         self._default_button = None
         self._default_key_controller = None
@@ -139,12 +142,33 @@ class YDialogGtk(YSingleChildContainerWidget):
                 self._glib_loop.quit()
             except Exception:
                 pass
+        elif isinstance(event, YCancelEvent):
+            # No nested loop is running (the caller is busy between two
+            # waitForEvent() calls, or GLib delivers the close from the
+            # context iteration at waitForEvent() entry): _event_result is
+            # reset on the next waitForEvent(), so remember the cancel separately.
+            self._cancel_pending = True
+
+    def _take_pending_cancel(self):
+        """Internal: consume a cancel posted while no event loop was running."""
+        if not self._cancel_pending:
+            return None
+        self._cancel_pending = False
+        self._event_result = None
+        return YCancelEvent()
 
     def waitForEvent(self, timeout_millisec=0):
         """
         Run a GLib.MainLoop until an event is posted or timeout occurs.
         Returns a YEvent (YWidgetEvent, YTimeoutEvent, ...).
         """
+        # The window was closed while no event loop was running: deliver the
+        # cancel now instead of silently dropping it (and before the isOpen()
+        # check below, which would otherwise rebuild the closed window).
+        pending = self._take_pending_cancel()
+        if pending is not None:
+            return pending
+
         # Ensure dialog is finalized/open (finalize if caller didn't call open()).
         if not self.isOpen():
             self.open()            
@@ -158,6 +182,11 @@ class YDialogGtk(YSingleChildContainerWidget):
         except Exception:
             # be defensive if API differs on some bindings
             pass
+
+        # The close may also have been dispatched by the iteration just above.
+        pending = self._take_pending_cancel()
+        if pending is not None:
+            return pending
 
         self._event_result = None
         self._glib_loop = GLib.MainLoop()
