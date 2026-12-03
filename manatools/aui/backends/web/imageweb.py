@@ -1,16 +1,9 @@
 """Web backend Image implementation."""
-import os
-import re
-import base64
-import mimetypes
 import logging
 from ...yui_common import YWidget, YUIDimension
-from .commonweb import widget_attrs, escape_html, schedule_update_if_open
+from .commonweb import widget_attrs, escape_html, schedule_update_if_open, resolve_image_src
 
 logger = logging.getLogger("manatools.aui.web.YImageWeb")
-
-# Matches bare XDG icon names (no path separators, no extension required).
-_ICON_NAME_RE = re.compile(r'^[a-zA-Z0-9_\-]+$')
 
 
 class YImageWeb(YWidget):
@@ -86,33 +79,7 @@ class YImageWeb(YWidget):
         return src
 
     def _try_resolve(self, filename: str) -> str:
-        if not filename:
-            return ""
-
-        # Already a URL or data URI — use directly.
-        if filename.startswith(('http://', 'https://', 'data:')):
-            return filename
-
-        # Filesystem path → inline as base64 data URI.
-        is_file_path = os.path.isabs(filename) or os.sep in filename
-        if is_file_path:
-            if os.path.isfile(filename):
-                try:
-                    mime, _ = mimetypes.guess_type(filename)
-                    mime = mime or "image/png"
-                    with open(filename, "rb") as fh:
-                        encoded = base64.b64encode(fh.read()).decode("ascii")
-                    return f"data:{mime};base64,{encoded}"
-                except Exception:
-                    logger.warning("YImageWeb: cannot read image file: %s", filename)
-            return ""
-
-        # Bare icon name (strip extension if present, e.g. "manafirewall.png" → "manafirewall").
-        name = os.path.splitext(filename)[0] if "." in filename else filename
-        if _ICON_NAME_RE.match(name):
-            return f"/icon/{name}"
-
-        return ""
+        return resolve_image_src(filename)
 
     def render(self) -> str:
         # Wrap in a <div> so the widget has a stable container node that can be
