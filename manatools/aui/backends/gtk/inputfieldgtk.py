@@ -19,6 +19,7 @@ import threading
 import os
 import logging
 from ...yui_common import *
+from .commongtk import _set_mnemonic_label
 
 
 class YInputFieldGtk(YWidget):
@@ -71,7 +72,8 @@ class YInputFieldGtk(YWidget):
     def _create_backend_widget(self):
         vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
 
-        self._lbl = Gtk.Label(label=self._label)
+        self._lbl = Gtk.Label()
+        _set_mnemonic_label(self._lbl, self._label)
         try:
             if hasattr(self._lbl, "set_xalign"):
                 self._lbl.set_xalign(0.0)
@@ -113,6 +115,7 @@ class YInputFieldGtk(YWidget):
 
         self._backend_widget = vbox
         self._entry_widget = entry
+        self._lbl.set_mnemonic_widget(entry)
         try:
             if self._help_text:
                 self._backend_widget.set_tooltip_text(self._help_text)
@@ -171,7 +174,7 @@ class YInputFieldGtk(YWidget):
             return
         try:
             if hasattr(self, '_lbl') and self._lbl is not None:
-                self._lbl.set_text(str(label))
+                _set_mnemonic_label(self._lbl, label, getattr(self, '_entry_widget', None))
                 if not label:
                     self._lbl.set_visible(False)
                 else:

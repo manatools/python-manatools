@@ -19,7 +19,7 @@ import threading
 import os
 import logging
 from ...yui_common import *
-from .commongtk import _resolve_icon
+from .commongtk import _resolve_icon, _set_mnemonic_label
 
 
 class YComboBoxGtk(YSelectionWidget):
@@ -90,7 +90,7 @@ class YComboBoxGtk(YSelectionWidget):
             self._logger.error("Failed to append label to box", exc_info=True)
             hbox.add(self._label_widget)
         if self._label:
-            self._label_widget.set_text(self._label)
+            _set_mnemonic_label(self._label_widget, self._label)
             try:
                 if hasattr(self._label_widget, "set_xalign"):
                     self._label_widget.set_xalign(0.0)
@@ -240,6 +240,8 @@ class YComboBoxGtk(YSelectionWidget):
                 except Exception:
                     hbox.add(entry)
 
+        if self._combo_widget is not None:
+            self._label_widget.set_mnemonic_widget(self._combo_widget)
         self._backend_widget = hbox
         if self._help_text:
             try:
@@ -264,7 +266,7 @@ class YComboBoxGtk(YSelectionWidget):
             if self._backend_widget is None:
                 return
             if new_label:
-                self._label_widget.set_text(new_label)
+                _set_mnemonic_label(self._label_widget, new_label, getattr(self, '_combo_widget', None))
                 self._label_widget.set_visible(True)
             else:
                 self._label_widget.set_visible(False)                

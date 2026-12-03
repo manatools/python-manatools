@@ -63,6 +63,9 @@ class YDialogGtk(YSingleChildContainerWidget):
         self._is_open = False
         self._window = None
         self._event_result = None
+        # Set when the window is closed while no waitForEvent() loop is running,
+        # so the next waitForEvent() can still deliver the YCancelEvent.
+        self._cancel_pending = False
         self._glib_loop = None
         self._default_button = None
         self._default_key_controller = None
@@ -139,12 +142,33 @@ class YDialogGtk(YSingleChildContainerWidget):
                 self._glib_loop.quit()
             except Exception:
                 pass
+        elif isinstance(event, YCancelEvent):
+            # No nested loop is running (the caller is busy between two
+            # waitForEvent() calls, or GLib delivers the close from the
+            # context iteration at waitForEvent() entry): _event_result is
+            # reset on the next waitForEvent(), so remember the cancel separately.
+            self._cancel_pending = True
+
+    def _take_pending_cancel(self):
+        """Internal: consume a cancel posted while no event loop was running."""
+        if not self._cancel_pending:
+            return None
+        self._cancel_pending = False
+        self._event_result = None
+        return YCancelEvent()
 
     def waitForEvent(self, timeout_millisec=0):
         """
         Run a GLib.MainLoop until an event is posted or timeout occurs.
         Returns a YEvent (YWidgetEvent, YTimeoutEvent, ...).
         """
+        # The window was closed while no event loop was running: deliver the
+        # cancel now instead of silently dropping it (and before the isOpen()
+        # check below, which would otherwise rebuild the closed window).
+        pending = self._take_pending_cancel()
+        if pending is not None:
+            return pending
+
         # Ensure dialog is finalized/open (finalize if caller didn't call open()).
         if not self.isOpen():
             self.open()            
@@ -158,6 +182,11 @@ class YDialogGtk(YSingleChildContainerWidget):
         except Exception:
             # be defensive if API differs on some bindings
             pass
+
+        # The close may also have been dispatched by the iteration just above.
+        pending = self._take_pending_cancel()
+        if pending is not None:
+            return pending
 
         self._event_result = None
         self._glib_loop = GLib.MainLoop()
@@ -475,6 +504,14 @@ class YDialogGtk(YSingleChildContainerWidget):
             controller.connect("key-pressed", self._on_default_key_pressed)
             self._window.add_controller(controller)
             self._default_key_controller = controller
+            # A focused entry consumes Return for its own "activate" signal,
+            # so the key never bubbles up to the controller above: catch it
+            # on the way down, for single-line editables only.
+            capture = Gtk.EventControllerKey()
+            capture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+            capture.connect("key-pressed", self._on_default_key_captured)
+            self._window.add_controller(capture)
+            self._default_key_capture = capture
         except Exception:
             self._logger.exception("Failed to install default button key controller")
         # Connect destroy/close handlers
@@ -548,6 +585,35 @@ class YDialogGtk(YSingleChildContainerWidget):
                     return True
         except Exception:
             self._logger.exception("Default key handler failed")
+        return False
+
+    def _on_default_key_captured(self, controller, keyval, keycode, state):
+        """Return/Enter typed in an entry activates the default button.
+
+        Only single-line editables (Gtk.Entry, Gtk.SpinButton, ...) are
+        served here: buttons, text views, lists and popovers handle the key
+        themselves and anything they leave reaches _on_default_key_pressed.
+        """
+        try:
+            if keyval not in (Gdk.KEY_Return, Gdk.KEY_ISO_Enter, Gdk.KEY_KP_Enter):
+                return False
+            mods = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK
+                            | Gdk.ModifierType.SHIFT_MASK)
+            if mods:
+                return False
+            focus = self._window.get_focus() if self._window is not None else None
+            if focus is None or not isinstance(focus, Gtk.Editable):
+                return False
+            # an entry inside a popover (search, date picker) is not ours
+            if focus.get_ancestor(Gtk.Popover) is not None:
+                return False
+            # typed digits of a spin button are only parsed on activate
+            spin = focus.get_ancestor(Gtk.SpinButton)
+            if spin is not None:
+                spin.update()
+            return bool(self._activate_default_button())
+        except Exception:
+            self._logger.exception("Default key capture handler failed")
         return False
 
     def _register_default_button(self, button):

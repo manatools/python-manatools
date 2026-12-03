@@ -381,8 +381,10 @@ class YDialogWeb(YSingleChildContainerWidget):
 
     def setDefaultButton(self, button) -> bool:
         """Set the default button for this dialog."""
+        previous = getattr(self, '_default_button', None)
         if button is None:
             self._default_button = None
+            self._mark_default(previous, False)
             return True
 
         try:
@@ -393,7 +395,22 @@ class YDialogWeb(YSingleChildContainerWidget):
             return False
 
         self._default_button = button
+        if previous is not button:
+            self._mark_default(previous, False)
+        self._mark_default(button, True)
         return True
+
+    @staticmethod
+    def _mark_default(button, state: bool):
+        """Keep the button's own flag (what the browser binds Enter to) in
+        step with the dialog's default button."""
+        if button is None or bool(getattr(button, '_is_default', False)) == state:
+            return
+        button._is_default = state
+        try:
+            button._notify_update()
+        except Exception:
+            logger.debug("default button update failed", exc_info=True)
 
     def _post_event(self, event: YEvent):
         """Post an event to the dialog's event queue."""
