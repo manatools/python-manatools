@@ -504,6 +504,14 @@ class YDialogGtk(YSingleChildContainerWidget):
             controller.connect("key-pressed", self._on_default_key_pressed)
             self._window.add_controller(controller)
             self._default_key_controller = controller
+            # A focused entry consumes Return for its own "activate" signal,
+            # so the key never bubbles up to the controller above: catch it
+            # on the way down, for single-line editables only.
+            capture = Gtk.EventControllerKey()
+            capture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+            capture.connect("key-pressed", self._on_default_key_captured)
+            self._window.add_controller(capture)
+            self._default_key_capture = capture
         except Exception:
             self._logger.exception("Failed to install default button key controller")
         # Connect destroy/close handlers
@@ -577,6 +585,35 @@ class YDialogGtk(YSingleChildContainerWidget):
                     return True
         except Exception:
             self._logger.exception("Default key handler failed")
+        return False
+
+    def _on_default_key_captured(self, controller, keyval, keycode, state):
+        """Return/Enter typed in an entry activates the default button.
+
+        Only single-line editables (Gtk.Entry, Gtk.SpinButton, ...) are
+        served here: buttons, text views, lists and popovers handle the key
+        themselves and anything they leave reaches _on_default_key_pressed.
+        """
+        try:
+            if keyval not in (Gdk.KEY_Return, Gdk.KEY_ISO_Enter, Gdk.KEY_KP_Enter):
+                return False
+            mods = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK
+                            | Gdk.ModifierType.SHIFT_MASK)
+            if mods:
+                return False
+            focus = self._window.get_focus() if self._window is not None else None
+            if focus is None or not isinstance(focus, Gtk.Editable):
+                return False
+            # an entry inside a popover (search, date picker) is not ours
+            if focus.get_ancestor(Gtk.Popover) is not None:
+                return False
+            # typed digits of a spin button are only parsed on activate
+            spin = focus.get_ancestor(Gtk.SpinButton)
+            if spin is not None:
+                spin.update()
+            return bool(self._activate_default_button())
+        except Exception:
+            self._logger.exception("Default key capture handler failed")
         return False
 
     def _register_default_button(self, button):
