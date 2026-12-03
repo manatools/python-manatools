@@ -664,6 +664,37 @@
         }
     }
 
+    // Enter presses the default button of the topmost dialog. Widgets that
+    // use Enter themselves keep it: a focused button or link is clicked by
+    // the browser, a textarea takes the newline, a select opens, tables and
+    // trees activate the row.
+    const ENTER_OWNERS = 'button, a[href], textarea, select, summary, '
+        + '[contenteditable], [role="button"], [role="menuitem"], '
+        + '.mana-ytable, .mana-ytree, .mana-ymenubar';
+
+    function activateDefaultButton(event) {
+        const overlays = document.querySelectorAll('.mana-popup-overlay');
+        const scope = overlays.length ? overlays[overlays.length - 1]
+            : (document.getElementById('mana-app') || document);
+        const defaultBtn = scope.querySelector('.mana-ypushbutton.mana-default');
+        if (!defaultBtn || defaultBtn.disabled) return;
+
+        const active = document.activeElement;
+        const inScope = active && scope.contains(active);
+        if (inScope && active.closest(ENTER_OWNERS)) return;
+
+        event.preventDefault();
+        if (inScope && active.tagName === 'INPUT') {
+            // Commit the field first: its value travels on "change", which
+            // would otherwise reach the server after the button event.
+            active.blur();
+            defaultBtn.click();
+            if (active.isConnected) active.focus();
+        } else {
+            defaultBtn.click();
+        }
+    }
+
     function handleKeyDown(event) {
         if (event.altKey && event.key.length === 1) {
             const widget = document.querySelector(`[data-shortcut="${event.key.toLowerCase()}"]`);
@@ -673,12 +704,9 @@
             }
         }
 
-        if (event.key === 'Enter') {
-            const defaultBtn = document.querySelector('.mana-ypushbutton.mana-default');
-            const active = document.activeElement;
-            if (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA') {
-                if (defaultBtn && !defaultBtn.disabled) defaultBtn.click();
-            }
+        if (event.key === 'Enter' && !event.defaultPrevented && !event.isComposing
+                && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            activateDefaultButton(event);
         }
 
         if (event.key === 'Escape') {

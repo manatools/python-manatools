@@ -14,6 +14,7 @@ import locale
 import datetime
 from gi.repository import Gtk, GLib
 from ...yui_common import *
+from .commongtk import _set_mnemonic_label
 
 
 class YDateFieldGtk(YWidget):
@@ -88,7 +89,8 @@ class YDateFieldGtk(YWidget):
     def _create_backend_widget(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         if self._label:
-            lbl = Gtk.Label.new(self._label)
+            lbl = Gtk.Label()
+            _set_mnemonic_label(lbl, self._label)
             lbl.set_xalign(0.0)
             box.append(lbl)
             self._label_widget = lbl

@@ -290,6 +290,7 @@ class YTableGtk(YSelectionWidget):
 
         # ScrolledWindow wrapper.
         sw = Gtk.ScrolledWindow()
+        sw.set_has_frame(True)
         sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         try:
             sw.set_propagate_natural_height(True)
