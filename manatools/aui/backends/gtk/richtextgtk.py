@@ -278,6 +278,8 @@ class YRichTextGtk(YWidget):
         try:
             if self._plain:
                 tv = Gtk.TextView()
+                for _m in ("set_left_margin", "set_right_margin", "set_top_margin", "set_bottom_margin"):
+                    getattr(tv, _m)(4)
                 try:
                     tv.set_editable(False)
                 except Exception:
@@ -337,6 +339,9 @@ class YRichTextGtk(YWidget):
                     lbl.connect("activate-link", _on_activate_link)
                 except Exception:
                     self._logger.debug("connect activate-link failed on Gtk.Label", exc_info=True)
+                # keep the text off the outline
+                for _m in ("set_margin_start", "set_margin_end", "set_margin_top", "set_margin_bottom"):
+                    getattr(lbl, _m)(4)
                 self._content_widget = lbl
         except Exception:
             self._logger.exception("Failed to create content widget", exc_info=True)
@@ -346,6 +351,7 @@ class YRichTextGtk(YWidget):
     def _create_backend_widget(self):
         """Create scrolled backend and attach rich text content widget."""
         sw = _YRichTextMeasureScrolledWindow(self)
+        sw.set_has_frame(True)
         try:
             # let size policy decide final expand/align; start with sane defaults
             sw.set_hexpand(True)
