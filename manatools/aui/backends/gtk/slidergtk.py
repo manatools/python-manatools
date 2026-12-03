@@ -20,6 +20,7 @@ gi.require_version('Gtk', '4.0')
 from gi.repository import Gtk, GLib
 import logging
 from ...yui_common import *
+from .commongtk import _set_mnemonic_label
 
 class YSliderGtk(YWidget):
     def __init__(self, parent=None, label: str = "", minVal: int = 0, maxVal: int = 100, initialVal: int = 0):
@@ -64,7 +65,8 @@ class YSliderGtk(YWidget):
             except Exception:
                 pass
             if self._label_text:
-                lbl = Gtk.Label.new(self._label_text)
+                lbl = Gtk.Label()
+                _set_mnemonic_label(lbl, self._label_text)
                 try:
                     lbl.set_xalign(0.0)
                 except Exception:
