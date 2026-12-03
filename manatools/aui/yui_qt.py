@@ -9,7 +9,7 @@ import os
 import logging
 from .yui_common import *
 from .backends.qt import *
-from .backends.qt.commonqt import _resolve_icon, _open_context_menu
+from .backends.qt.commonqt import _resolve_icon, _setup_icon_theme, _open_context_menu
 
 class YUIQt:
     def __init__(self):
@@ -25,6 +25,7 @@ class YUIQt:
             except Exception:
                 pass
             self._qapp = QtWidgets.QApplication(sys.argv)
+        _setup_icon_theme()
         self._application = YApplicationQt()
         # logger for the backend manager
         try:

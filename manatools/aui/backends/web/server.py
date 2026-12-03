@@ -27,6 +27,8 @@ from typing import Optional, TYPE_CHECKING, Callable
 from urllib.parse import urlparse, parse_qs
 from importlib.resources import files
 
+from ...yui_common import icon_theme_dirs
+
 if TYPE_CHECKING:
     from .dialogweb import YDialogWeb
 
@@ -356,13 +358,7 @@ class PageBuilder:
 
 _ICON_NAME_RE = re.compile(r'^[a-zA-Z0-9_\-]+$')
 
-_ICON_SEARCH_DIRS = [
-    "/usr/share/icons/hicolor",
-    "/usr/share/icons/breeze",
-    "/usr/share/icons/Adwaita",
-    "/usr/share/icons/breeze-dark",
-    "/usr/local/share/icons/hicolor",
-]
+_ICON_THEMES = ["hicolor", "breeze", "Adwaita", "breeze-dark"]
 
 _ICON_SIZES = ["22x22", "24x24", "22", "24", "scalable", "16x16", "32x32", "48x48"]
 _ICON_CATEGORIES = ["actions", "apps", "emblems", "status", "places", "mimetypes"]
@@ -372,18 +368,25 @@ _ICON_EXTENSIONS = [(".svg", "image/svg+xml"), (".png", "image/png")]
 def _find_icon_file(icon_name: str) -> Optional[tuple]:
     """Return (filepath, mimetype) for a named XDG icon, or None if not found.
 
-    Searches standard system icon theme directories for the given icon name.
+    Searches the icon theme roots from :func:`icon_theme_dirs` for the given
+    icon name.
     The icon_name must contain only [a-zA-Z0-9_-] characters (validated by caller).
     Prefers SVG (scalable) over PNG; prefers 22px over other sizes.
     """
-    # Structured search: known roots × sizes × categories
-    for root in _ICON_SEARCH_DIRS:
+    roots = icon_theme_dirs()
+
+    # Structured search: known themes × sizes × categories
+    for root in (os.path.join(base, theme) for base in roots for theme in _ICON_THEMES):
         if not os.path.isdir(root):
             continue
         for size in _ICON_SIZES:
             for category in _ICON_CATEGORIES:
                 for ext, mime in _ICON_EXTENSIONS:
                     path = os.path.join(root, size, category, icon_name + ext)
+                    if os.path.isfile(path):
+                        return path, mime
+                    # Breeze nests the other way round: actions/22/
+                    path = os.path.join(root, category, size, icon_name + ext)
                     if os.path.isfile(path):
                         return path, mime
                 # Also try "scalable" subfolder under size (some themes)
@@ -393,10 +396,7 @@ def _find_icon_file(icon_name: str) -> Optional[tuple]:
                         return path, mime
 
     # Broader glob over all installed icon themes
-    for root in ["/usr/share/icons", "/usr/local/share/icons",
-                 os.path.expanduser("~/.local/share/icons")]:
-        if not os.path.isdir(root):
-            continue
+    for root in roots:
         for ext, mime in _ICON_EXTENSIONS:
             matches = _glob.glob(
                 os.path.join(root, "**", icon_name + ext), recursive=True
@@ -827,8 +827,16 @@ class ManaToolsRequestHandler(http.server.BaseHTTPRequestHandler):
 
 class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     """HTTP server that handles each request in a dedicated thread."""
-    allow_reuse_address = True
+    # On Windows SO_REUSEADDR lets a second process bind a port that is in
+    # use, so a taken MUI_WEB_PORT would be shared instead of falling back
+    # to a free one; the port is claimed with SO_EXCLUSIVEADDRUSE there.
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
     daemon_threads = True
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 def _env_port() -> int:
