@@ -20,7 +20,7 @@ import os
 from typing import Optional
 import logging
 from ...yui_common import *
-from .commongtk import _resolve_icon, _install_context_menu_triggers, _listbox_context_row
+from .commongtk import _resolve_icon, _install_context_menu_triggers, _listbox_context_row, _set_mnemonic_label
 
 
 class YSelectionBoxGtk(YSelectionWidget):
@@ -144,7 +144,8 @@ class YSelectionBoxGtk(YSelectionWidget):
     def _create_backend_widget(self):
         vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
         if self._label:
-            lbl = Gtk.Label(label=self._label)
+            lbl = Gtk.Label()
+            _set_mnemonic_label(lbl, self._label)
             try:
                 if hasattr(lbl, "set_xalign"):
                     lbl.set_xalign(0.0)
@@ -316,6 +317,7 @@ class YSelectionBoxGtk(YSelectionWidget):
             pass
 
         sw = Gtk.ScrolledWindow()
+        sw.set_has_frame(True)
         # allow scrolled window to expand vertically and horizontally only when allowed
         try:
             sw.set_vexpand(vexpand_flag)
