@@ -62,7 +62,7 @@ gi.require_version('Gdk', '4.0')
 from gi.repository import Gtk, GLib, Gdk, GObject, Gio, Pango
 import logging
 from ...yui_common import *
-from .commongtk import _install_context_menu_triggers, _widget_rect
+from .commongtk import _resolve_icon, _install_context_menu_triggers, _widget_rect
 
 
 # ---------------------------------------------------------------------------
@@ -104,6 +104,8 @@ class YTableGtk(YSelectionWidget):
 
     # CSS provider is registered once per process/display to avoid accumulation.
     _css_provider_installed: bool = False
+    # Pixel size of a cell icon.
+    _ICON_SIZE: int = 16
 
     def __init__(self, parent=None, header: YTableHeader = None,
                  multiSelection: bool = False):
@@ -132,6 +134,8 @@ class YTableGtk(YSelectionWidget):
         self._item_to_pos: dict = {}
         self._suppress_selection = False
         self._changed_item = None
+        # icon name -> resolved Gtk.Image or None (see _cell_image())
+        self._icon_cache: dict = {}
 
         self._logger = logging.getLogger(
             f"manatools.aui.gtk.{self.__class__.__name__}"
@@ -468,15 +472,29 @@ class YTableGtk(YSelectionWidget):
             wrapper._yctx_list_item = list_item
             list_item.set_child(wrapper)
         else:
+            # Icon + label; the icon stays hidden until a cell with an icon
+            # name is bound, so text-only columns look as before.
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+            box.set_halign(self._gtk_halign(align_t))
+            box.set_hexpand(True)
+            box.set_margin_start(5)
+            box.set_margin_end(5)
+
+            img = Gtk.Image()
+            img.set_pixel_size(self._ICON_SIZE)
+            img.set_valign(Gtk.Align.CENTER)
+            img.set_visible(False)
+            box.append(img)
+
             lbl = Gtk.Label()
-            lbl.set_halign(self._gtk_halign(align_t))
             lbl.set_xalign(self._xalign(align_t))
-            lbl.set_margin_start(5)
-            lbl.set_margin_end(5)
-            lbl.set_hexpand(True)
             lbl.set_ellipsize(Pango.EllipsizeMode.END)
-            lbl._yctx_list_item = list_item
-            list_item.set_child(lbl)
+            box.append(lbl)
+
+            box._img = img
+            box._lbl = lbl
+            box._yctx_list_item = list_item
+            list_item.set_child(box)
 
     def _factory_bind(self, list_item: Gtk.ListItem, col: int):
         """
@@ -537,7 +555,48 @@ class YTableGtk(YSelectionWidget):
             except Exception:
                 pass
             txt = cell.label() if cell is not None else ""
-            child.set_text(txt if txt is not None else "")
+            child._lbl.set_text(txt if txt is not None else "")
+            self._bind_cell_image(child._img, cell)
+
+    def _cell_image(self, icon_name):
+        """Return the resolved Gtk.Image for *icon_name*, or None.
+
+        Rows are bound on every scroll, so each name is resolved once and
+        the result (a miss included) is cached.  The cached image is never
+        parented: it only carries the paintable / icon to copy into a slot.
+        """
+        if not icon_name:
+            return None
+        if icon_name not in self._icon_cache:
+            try:
+                self._icon_cache[icon_name] = _resolve_icon(icon_name, size=self._ICON_SIZE)
+            except Exception:
+                self._logger.exception("Cannot resolve icon %r", icon_name)
+                self._icon_cache[icon_name] = None
+        return self._icon_cache[icon_name]
+
+    def _bind_cell_image(self, img: Gtk.Image, cell):
+        """Show the icon of *cell* in the recycled slot image, or hide it."""
+        src = None
+        try:
+            src = self._cell_image(cell.iconName()) if cell is not None else None
+        except Exception:
+            src = None
+        shown = False
+        if src is not None:
+            storage = src.get_storage_type()
+            if storage == Gtk.ImageType.PAINTABLE:
+                img.set_from_paintable(src.get_paintable())
+                shown = True
+            elif storage == Gtk.ImageType.GICON:
+                img.set_from_gicon(src.get_gicon())
+                shown = True
+            elif storage == Gtk.ImageType.ICON_NAME:
+                img.set_from_icon_name(src.get_icon_name())
+                shown = True
+        if not shown:
+            img.clear()
+        img.set_visible(shown)
 
     def _factory_unbind(self, list_item: Gtk.ListItem, col: int):
         """
