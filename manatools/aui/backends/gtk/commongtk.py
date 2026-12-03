@@ -22,6 +22,7 @@ from ...yui_common import *
 
 
 __all__ = ["_resolve_icon", "_resolve_gicon", "_convert_mnemonic_to_gtk",
+           "_set_mnemonic_label",
            "_install_context_menu_triggers", "_listbox_context_row", "_open_context_menu"]
 
 
@@ -194,6 +195,23 @@ def _convert_mnemonic_to_gtk(label: str) -> str:
             out.append(ch)
             i += 1
     return ''.join(out)
+
+
+def _set_mnemonic_label(label_widget, text, target=None):
+    """Show *text* (Qt-style, '&' marks the shortcut) on a Gtk.Label.
+
+    A caption with a marker gets the underlined mnemonic, routed to *target*
+    when given; one without is shown verbatim, underscores included.
+    """
+    s = "" if text is None else str(text)
+    if '&' not in s:
+        label_widget.set_use_underline(False)
+        label_widget.set_text(s)
+        return
+    # literal underscores must survive the mnemonic parser
+    label_widget.set_text_with_mnemonic(_convert_mnemonic_to_gtk(s.replace('_', '__')))
+    if target is not None:
+        label_widget.set_mnemonic_widget(target)
 
 
 def _point_rect(x, y, width=1, height=1):
