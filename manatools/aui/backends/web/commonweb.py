@@ -7,10 +7,16 @@ License: LGPLv2+
 
 """
 
+import base64
 import html
+import logging
+import mimetypes
+import os
 import re
 import threading
 from typing import Optional
+
+logger = logging.getLogger("manatools.aui.web.common")
 
 # ---------------------------------------------------------------------------
 # Initial-render context flag
@@ -242,6 +248,48 @@ def broadcast_attr_updates(widget, updates) -> bool:
                     for target, attr, value in updates],
     })
     return True
+
+
+# Bare XDG icon names accepted by the /icon/<name> route (same rule as server.py).
+_ICON_NAME_RE = re.compile(r'^[a-zA-Z0-9_\-]+$')
+
+
+def resolve_image_src(filename: str) -> str:
+    """Return a browser-usable ``src`` for an image file or icon name, or ''.
+
+    The shared image loader of the web backend:
+
+    1. A URL (http/https/data) is used as-is.
+    2. A filesystem path (absolute or containing a path separator) is read
+       and inlined as a base64 data URI, so the browser never touches the
+       filesystem.
+    3. A bare icon name, optional extension stripped, maps to the
+       ``/icon/<name>`` route (XDG icon theme lookup).
+
+    The result is not escaped: pass it through escape_attr() when rendering.
+    """
+    if not filename or not isinstance(filename, str):
+        return ""
+
+    if filename.startswith(('http://', 'https://', 'data:')):
+        return filename
+
+    if os.path.isabs(filename) or os.sep in filename:
+        if os.path.isfile(filename):
+            try:
+                mime, _ = mimetypes.guess_type(filename)
+                mime = mime or "image/png"
+                with open(filename, "rb") as fh:
+                    encoded = base64.b64encode(fh.read()).decode("ascii")
+                return f"data:{mime};base64,{encoded}"
+            except Exception:
+                logger.warning("cannot read image file: %s", filename)
+        return ""
+
+    name = os.path.splitext(filename)[0] if "." in filename else filename
+    if _ICON_NAME_RE.match(name):
+        return f"/icon/{name}"
+    return ""
 
 
 def build_css_classes(*classes: str) -> str:
