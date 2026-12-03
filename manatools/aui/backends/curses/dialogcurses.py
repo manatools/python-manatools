@@ -105,6 +105,13 @@ class YDialogCurses(YSingleChildContainerWidget):
         return ok
 
     def open(self):
+        # The last dialog destroyed shut curses down: bring it back first.
+        try:
+            ui = yui_mod.YUI.ui()
+            if hasattr(ui, "_resume_curses"):
+                ui._resume_curses()
+        except Exception:
+            self._logger.debug("curses resume failed", exc_info=True)
         if not self._window:
             self._create_backend_widget()
         
