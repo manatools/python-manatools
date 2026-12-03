@@ -401,6 +401,18 @@ ev = dialog.pollEvent() -> YEvent | None
 
 Non-blocking variant; returns `None` immediately if no event is pending (not all backends guarantee full support).
 
+### Default button
+
+```python
+dialog.setDefaultButton(button)      -> bool   # a YPushButton of this dialog; None clears it
+button.setDefault(True)                        # same, from the button side
+button.default()                     -> bool
+```
+
+A dialog has at most one default button: setting a new one clears the previous. Pressing Enter posts the default button's `YWidgetEvent` (reason `Activated`), also while the focus is in a single-line input (input field, password field, int field, editable combo box); the value typed so far is already readable from the field when the event arrives. Widgets that use Enter themselves keep it: a focused button is pressed instead, a multi-line edit takes the newline, tables and trees activate the row, an open menu picks its item. A disabled or hidden default button does nothing. In the web backend Enter goes to the topmost dialog, so a popup's default button wins over the one of the window behind it.
+
+Leave a destructive confirmation without a default button, so that Enter cannot trigger it by accident.
+
 ### Typical event loop pattern
 
 ```python
@@ -652,6 +664,8 @@ factory.createIconButton(parent, iconName: str, fallbackTextLabel: str) -> YWidg
 
 `createIconButton` uses the icon on GUI backends; falls back to `fallbackTextLabel` on NCurses. Both support `setNotify()`, `setStretchable()` and `setFunctionKey()` from the base API.
 
+An `&` in the label marks the next character as the keyboard shortcut (`"&Save"`); write `&&` for a literal ampersand. `setDefault(True)` makes the button the dialog default, the one Enter presses (see §6, Default button).
+
 ### 8.6 Labels
 
 ```python
@@ -683,6 +697,8 @@ w.setValue(v)                       # set text / integer value
 w.label()          -> str
 w.setLabel(label: str)
 ```
+
+The label of an input widget takes the same `&` shortcut marker as a button label (`"&Port"`, `&&` for a literal ampersand): the shortcut moves the focus to the field. This holds for the other captioned widgets too (combo box, selection box, tree, log view, date and time fields, slider). A label without `&` is shown as written, underscores included.
 
 ### 8.8 CheckBox
 
@@ -1324,6 +1340,8 @@ factory.createCheckBoxFrame(parent, label: str = "", checked: bool = False) -> Y
 ```
 
 `createFrame` is a single-child decorative container with a border and optional title. `createCheckBoxFrame` adds a checkbox that enables/disables its child.
+
+Inside a vertical box a frame spans the box width, whatever the width of its child; the child keeps its own alignment inside the outline.
 
 ### 8.17 ReplacePoint
 
