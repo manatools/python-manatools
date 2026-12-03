@@ -19,7 +19,7 @@ import threading
 import os
 import logging
 from ...yui_common import *
-from .commongtk import _resolve_icon, _install_context_menu_triggers, _listbox_context_row
+from .commongtk import _resolve_icon, _install_context_menu_triggers, _listbox_context_row, _set_mnemonic_label
 
 
 class YTreeGtk(YSelectionWidget):
@@ -63,7 +63,8 @@ class YTreeGtk(YSelectionWidget):
 
         if self._label:
             try:
-                lbl = Gtk.Label(label=self._label)
+                lbl = Gtk.Label()
+                _set_mnemonic_label(lbl, self._label)
                 if hasattr(lbl, "set_xalign"):
                     lbl.set_xalign(0.0)
                 vbox.append(lbl)
@@ -83,6 +84,7 @@ class YTreeGtk(YSelectionWidget):
             self._logger.debug("Failed to set expansion on tree listbox")
 
         sw = Gtk.ScrolledWindow()
+        sw.set_has_frame(True)
         try:
             sw.set_child(listbox)
         except Exception:
