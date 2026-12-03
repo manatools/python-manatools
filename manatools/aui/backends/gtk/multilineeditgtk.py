@@ -19,6 +19,7 @@ except Exception:
     GLib = None
 
 from ...yui_common import *
+from .commongtk import _set_mnemonic_label
 
 _mod_logger = logging.getLogger("manatools.aui.gtk.multiline.module")
 if not logging.getLogger().handlers:
@@ -102,7 +103,7 @@ class YMultiLineEditGtk(YWidget):
             self._label = label
             if self._widget is not None:
                 try:
-                    self._lbl.set_text(str(label))
+                    _set_mnemonic_label(self._lbl, label, getattr(self, '_textview', None))
                 except Exception:
                     pass
         except Exception:
@@ -139,11 +140,17 @@ class YMultiLineEditGtk(YWidget):
             if Gtk is None:
                 raise ImportError("GTK not available")
             box = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
-            self._lbl = Gtk.Label.new(str(self._label))
+            self._lbl = Gtk.Label()
+            _set_mnemonic_label(self._lbl, self._label)
+            self._lbl.set_xalign(0.0)
             # Use scrolled window so when expanded beyond screen scrollbars appear
             try:
                 self._scrolled = Gtk.ScrolledWindow.new()
+                self._scrolled.set_has_frame(True)
                 self._textview = Gtk.TextView.new()
+                # keep the text off the outline
+                for _m in ("set_left_margin", "set_right_margin", "set_top_margin", "set_bottom_margin"):
+                    getattr(self._textview, _m)(4)
                 self._scrolled.set_child(self._textview)
             except Exception:
                 self._scrolled = None
@@ -158,6 +165,7 @@ class YMultiLineEditGtk(YWidget):
             except Exception:
                 pass
             box.append(self._lbl)
+            self._lbl.set_mnemonic_widget(self._textview)
             if getattr(self, '_scrolled', None) is not None:
                 box.append(self._scrolled)
             else:
