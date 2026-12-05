@@ -169,13 +169,20 @@ def main():
         box = boxes[label]
         cell, b = bounds(box.get_parent(), win), bounds(box, win)
         return b[0] - cell[0], (cell[0] + cell[2]) - (b[0] + b[2])
-    if all(k in boxes for k in ("ibegin", "icentre", "iend")):
+    # The gap to the near edge is the box margin plus the theme's cell padding
+    # (0 in Breeze, 6 in the default theme): compare with the text-only cell of
+    # the same column instead of a fixed number of pixels.
+    if all(k in boxes for k in ("ibegin", "icentre", "iend", "pbegin", "pend")):
         left, right = gaps("ibegin")
-        check("begin column: at the start", left <= 6 < right, (left, right))
+        plain = gaps("pbegin")[0]
+        check("begin column: at the start", abs(left - plain) <= 1 and left < right,
+              (left, right, plain))
         left, right = gaps("icentre")
         check("centre column: centred", abs(left - right) <= 1.5, (left, right))
         left, right = gaps("iend")
-        check("end column: at the end", right <= 6 < left, (left, right))
+        plain = gaps("pend")[1]
+        check("end column: at the end", abs(right - plain) <= 1 and right < left,
+              (left, right, plain))
 
     for label in ("pbegin", "pcentre", "pend"):
         box = boxes.get(label)
