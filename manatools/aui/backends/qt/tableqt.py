@@ -672,7 +672,7 @@ class YTableQt(YSelectionWidget):
         try:
             if index is None or not index.isValid() or not self.notify():
                 return
-            # a double click on a checkbox cell is two toggles, not an activation
+            # a double click on a checkbox cell toggles it, it is not an activation
             if self._header_is_checkbox(index.column()):
                 return
             dlg = self.findDialog()
