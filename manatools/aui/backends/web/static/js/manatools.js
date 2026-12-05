@@ -375,6 +375,7 @@
         on('.mana-yslider', 'change', handleSliderChange);
 
         on('.mana-ytable .mana-table-inner tbody tr', 'click', handleTableRowClick);
+        on('.mana-ytable .mana-table-inner tbody tr', 'dblclick', handleTableRowDblClick);
         on('.mana-ytable .mana-table-inner tbody td input[type="checkbox"]', 'change', handleTableCellCheckboxChange);
         on('.mana-yrichtext a', 'click', handleRichTextLinkClick);
 
@@ -494,6 +495,16 @@
         if (img && img.classList && img.classList.contains('mana-table-icon')) {
             img.style.display = 'none';
         }
+    }
+
+    function handleTableRowDblClick(event) {
+        // Two clicks on a checkbox cell are two toggles, not an activation.
+        if (event.target.matches('input[type="checkbox"]')) return;
+        const row = event.currentTarget;
+        const tableEl = row.closest('.mana-ytable');
+        if (!tableEl || row.classList.contains('mana-table-loading')) return;
+        const rowIndex = Array.from(row.parentElement.children).indexOf(row);
+        sendEvent({ type: 'event', widget_id: getWidgetId(tableEl), reason: 'Activated', data: { activatedIndex: rowIndex } });
     }
 
     function handleTableCellCheckboxChange(event) {
