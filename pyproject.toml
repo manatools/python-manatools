@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "python-manatools"
-version = "0.99.4"
+version = "0.99.5"
 description = "Framework to build ManaTools applications"
 license = "LGPL-2.1-or-later"
 readme = "README.md"
@@ -74,7 +74,7 @@ python-gettext = "*"
 PyYAML = "*"
 
 # Optional dependencies for gui backend extras
-PySide6 = { version = ">=6.5", optional = true }
+PySide6 = { version = ">=6.5", optional = true, python = "<3.15" }
 PyCairo = { version = "*", optional = true }
 PyGObject = { version = ">=3.42", optional = true }
 

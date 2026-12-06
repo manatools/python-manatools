@@ -440,6 +440,14 @@ class YTableCurses(YSelectionWidget):
                             pass
                         self._selected_items.append(it)
                         self._selected_set.add(it)
+                elif self._selected_items == [it]:
+                    # Enter on the row that is selected already activates it
+                    # (the double click of the other backends)
+                    if self.notify():
+                        dlg = self.findDialog()
+                        if dlg is not None:
+                            dlg._post_event(YWidgetEvent(self, YEventReason.Activated))
+                    return True
                 else:
                     # single selection: make it sole selected
                     prev = self._selected_items[0] if self._selected_items else None

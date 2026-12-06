@@ -1,5 +1,10 @@
 Python-manatools
 ================
+0.99.5
+   - Added YTable row activation with YEventReason.Activated via double-click or Enter across Qt, GTK, NCurses and Web backends.
+   - Improved NCurses dialog lifecycle by restoring curses terminal mode when reopening dialogs after the last dialog closes.
+   - Sent a cancel event when window is closed outside waitForEvent
+
 0.99.4
    - Added YChartPie, YChartBar and YChartGauge chart widgets for all backends (Matteo Pasotti)
    - Added ContextMenu (Matteo Pasotti)
