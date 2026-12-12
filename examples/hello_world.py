@@ -27,6 +27,7 @@ def test_hello_world(backend_name=None):
         ui = YUI_ui()
         factory = ui.widgetFactory()
         dialog = factory.createMainDialog()
+        dialog.setSize(640, 480)
 
         vbox = factory.createVBox( dialog )
         factory.createLabel( vbox, "Hello, World!" )

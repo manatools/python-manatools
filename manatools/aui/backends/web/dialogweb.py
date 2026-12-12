@@ -317,6 +317,10 @@ class YDialogWeb(YSingleChildContainerWidget):
             return max(1, int(declared[1]))
         return self._FALLBACK_HEIGHT_PX
 
+    def setSize(self, w, h):
+        """No-op on web backend: browser windows cannot be resized from the server."""
+        pass
+
     def waitForEvent(self, timeout_millisec: int = 0) -> YEvent:
         """
         Block until an event is received from the browser.

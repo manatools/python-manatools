@@ -36,6 +36,7 @@ class YDialogQt(YSingleChildContainerWidget):
     _open_dialogs = []
     _FALLBACK_WIDTH_PX = 640
     _FALLBACK_HEIGHT_PX = 480
+    _MAX_DIALOG_SIZE_PX = 100000
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
         super().__init__()
@@ -55,6 +56,7 @@ class YDialogQt(YSingleChildContainerWidget):
         self._prev_wakeup_fd = None
         self._prev_sigint_handler = None
         self._default_button = None
+        self._requested_size = None
         YDialogQt._open_dialogs.append(self)
         self._logger = logging.getLogger(f"manatools.aui.qt.{self.__class__.__name__}")
     
@@ -145,6 +147,74 @@ class YDialogQt(YSingleChildContainerWidget):
         if size <= 0:
             return int(fallback)
         return size
+
+    @classmethod
+    def _parse_size_input(cls, width, height):
+        """Validate setSize() inputs and return a tuple (width, height) or None."""
+        for value in (width, height):
+            if isinstance(value, bool) or not isinstance(value, int):
+                return None
+        if width <= 0 or height <= 0:
+            return None
+        if width > cls._MAX_DIALOG_SIZE_PX or height > cls._MAX_DIALOG_SIZE_PX:
+            return None
+        return (int(width), int(height))
+
+    def _minimum_dialog_size(self):
+        """Return effective dialog minimum size as (width, height)."""
+        min_w = 1
+        min_h = 1
+        if self._qwidget is not None:
+            try:
+                min_w = max(min_w, int(self._qwidget.minimumWidth()))
+            except Exception:
+                pass
+            try:
+                min_h = max(min_h, int(self._qwidget.minimumHeight()))
+            except Exception:
+                pass
+            try:
+                hint = self._qwidget.minimumSizeHint()
+                if hint is not None and hint.isValid():
+                    min_w = max(min_w, int(hint.width()))
+                    min_h = max(min_h, int(hint.height()))
+            except Exception:
+                pass
+
+        try:
+            declared = self._find_declared_min_size(self.child())
+        except Exception:
+            declared = None
+        if declared:
+            try:
+                min_w = max(min_w, int(declared[0]))
+                min_h = max(min_h, int(declared[1]))
+            except Exception:
+                pass
+        return (max(1, min_w), max(1, min_h))
+
+    def _apply_requested_size(self):
+        """Apply a pending setSize() request respecting minimum constraints."""
+        if self._qwidget is None or self._requested_size is None:
+            return
+        req_w, req_h = self._requested_size
+        min_w, min_h = self._minimum_dialog_size()
+        target_w = max(req_w, min_w)
+        target_h = max(req_h, min_h)
+        try:
+            self._qwidget.resize(int(target_w), int(target_h))
+        except Exception:
+            self._logger.exception("Failed to apply dialog size request")
+
+    def setSize(self, w, h):
+        """Request a dialog size in pixels; invalid values are ignored."""
+        parsed = self._parse_size_input(w, h)
+        if parsed is None:
+            self._logger.warning("Ignoring invalid setSize(%r, %r) request", w, h)
+            return
+        self._requested_size = parsed
+        if self._qwidget is not None:
+            self._apply_requested_size()
 
     def width(self):
         """Return the current dialog width in pixels as a positive int."""
@@ -400,6 +470,10 @@ class YDialogQt(YSingleChildContainerWidget):
             self._apply_initial_size()
         except Exception:
             self._logger.exception("Failed to apply initial dialog size", exc_info=True)
+        try:
+            self._apply_requested_size()
+        except Exception:
+            self._logger.exception("Failed to apply requested initial dialog size", exc_info=True)
         
         self._backend_widget = self._qwidget
         self._qwidget.closeEvent = self._on_close_event

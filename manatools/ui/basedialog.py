@@ -72,11 +72,13 @@ class BaseDialog :
     self._icon = icon
     self._title = title
     self._mgaFactory = None
+    self.dialog = None
     self._running = False
     self._eventManager = eventManager.EventManager()
     self._timeout = 0
     self._width = 0
     self._height = 0
+    self._requestedSize = None
     self._minSize = None
     min_width = self._coerce_positive_int(minWidth, default=0)
     min_height = self._coerce_positive_int(minHeight, default=0)
@@ -112,6 +114,21 @@ class BaseDialog :
       return
     self._width = self._coerce_positive_int(width, default=self.width())
     self._height = self._coerce_positive_int(height, default=self.height())
+
+  @staticmethod
+  def _parse_size_request(width, height):
+    '''
+    Validate a setSize request.
+    Returns a (width, height) tuple when valid, otherwise None.
+    '''
+    for value in (width, height):
+      if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    if width <= 0 or height <= 0:
+      return None
+    if width > 100000 or height > 100000:
+      return None
+    return (int(width), int(height))
 
   @property 
   def running(self):
@@ -155,6 +172,25 @@ class BaseDialog :
     if self._minSize is not None:
       return self._coerce_positive_int(self._minSize.get('minWidth', 1), default=1)
     return 1
+
+  def setSize(self, w, h):
+    '''
+    Request a dialog size in pixels.
+    Invalid values are ignored.
+    '''
+    parsed = self._parse_size_request(w, h)
+    if parsed is None:
+      logger.warning("Ignoring invalid BaseDialog.setSize(%r, %r) request", w, h)
+      return
+    self._requestedSize = parsed
+    self._width = parsed[0]
+    self._height = parsed[1]
+    if self.dialog is not None and hasattr(self.dialog, "setSize"):
+      try:
+        self.dialog.setSize(parsed[0], parsed[1])
+        self._sync_dialog_size()
+      except Exception:
+        logger.exception("Failed to apply BaseDialog size request to backend dialog")
 
   def UIlayout(self, layout):
     '''
@@ -270,6 +306,12 @@ class BaseDialog :
     layout_parent = content_vbox
     # Build the dialog layout using the chosen parent (MinSize->VBox or root VBox)
     self.UIlayout(layout_parent)
+
+    if self._requestedSize is not None and hasattr(self.dialog, "setSize"):
+      try:
+        self.dialog.setSize(self._requestedSize[0], self._requestedSize[1])
+      except Exception:
+        logger.exception("Failed to apply pending BaseDialog size request")
 
   def _handleEvents(self):
     '''

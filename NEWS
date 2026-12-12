@@ -2,6 +2,7 @@ Python-manatools
 ================
 0.99.6
    - Added width and height methods to YDialog. That allows to know the last dimension set by user.
+   - Added setSize(w, h) to YDialog: implemented on Qt and GTK with minimum-size clamping; no-op on ncurses and web.
  
 0.99.5
    - Added YTable row activation with YEventReason.Activated via double-click or Enter across Qt, GTK, NCurses and Web backends.

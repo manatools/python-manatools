@@ -188,6 +188,10 @@ class YDialogCurses(YSingleChildContainerWidget):
         rows, _cols = self._terminal_cells()
         return self._cells_to_height_px(rows)
 
+    def setSize(self, w, h):
+        """No-op on ncurses: terminal-driven dialogs cannot be resized programmatically."""
+        pass
+
     def mark_dirty(self):
         """Signal that the dialog visual state has changed and needs a redraw.
 
