@@ -229,10 +229,6 @@ class YDialogGtk(YSingleChildContainerWidget):
             except Exception:
                 pass
             try:
-                candidates.append(self._window.get_allocated_width())
-            except Exception:
-                pass
-            try:
                 default_size = self._window.get_default_size()
                 if isinstance(default_size, tuple) and len(default_size) == 2:
                     candidates.append(default_size[0])
@@ -255,10 +251,6 @@ class YDialogGtk(YSingleChildContainerWidget):
         if self._window is not None:
             try:
                 candidates.append(self._window.get_height())
-            except Exception:
-                pass
-            try:
-                candidates.append(self._window.get_allocated_height())
             except Exception:
                 pass
             try:
