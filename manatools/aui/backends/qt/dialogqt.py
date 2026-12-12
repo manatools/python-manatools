@@ -34,6 +34,8 @@ import fcntl
 class YDialogQt(YSingleChildContainerWidget):
     """Qt6 main window wrapper that manages dialog state and default buttons."""
     _open_dialogs = []
+    _FALLBACK_WIDTH_PX = 640
+    _FALLBACK_HEIGHT_PX = 480
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
         super().__init__()
@@ -132,6 +134,87 @@ class YDialogQt(YSingleChildContainerWidget):
      
     def isOpen(self):
          return self._is_open
+
+    @staticmethod
+    def _normalize_dialog_size(value, fallback):
+        """Return a strictly positive integer size in pixels."""
+        try:
+            size = int(value)
+        except Exception:
+            size = 0
+        if size <= 0:
+            return int(fallback)
+        return size
+
+    def width(self):
+        """Return the current dialog width in pixels as a positive int."""
+        candidates = []
+        if self._qwidget is not None:
+            try:
+                candidates.append(self._qwidget.width())
+            except Exception:
+                pass
+            try:
+                candidates.append(self._qwidget.geometry().width())
+            except Exception:
+                pass
+            try:
+                hint = self._qwidget.sizeHint()
+                if hint is not None:
+                    candidates.append(hint.width())
+            except Exception:
+                pass
+            try:
+                min_hint = self._qwidget.minimumSizeHint()
+                if min_hint is not None:
+                    candidates.append(min_hint.width())
+            except Exception:
+                pass
+
+        for value in candidates:
+            normalized = self._normalize_dialog_size(value, 0)
+            if normalized > 0:
+                return normalized
+
+        declared = self._find_declared_min_size(self.child())
+        if declared:
+            return self._normalize_dialog_size(declared[0], self._FALLBACK_WIDTH_PX)
+        return self._FALLBACK_WIDTH_PX
+
+    def height(self):
+        """Return the current dialog height in pixels as a positive int."""
+        candidates = []
+        if self._qwidget is not None:
+            try:
+                candidates.append(self._qwidget.height())
+            except Exception:
+                pass
+            try:
+                candidates.append(self._qwidget.geometry().height())
+            except Exception:
+                pass
+            try:
+                hint = self._qwidget.sizeHint()
+                if hint is not None:
+                    candidates.append(hint.height())
+            except Exception:
+                pass
+            try:
+                min_hint = self._qwidget.minimumSizeHint()
+                if min_hint is not None:
+                    candidates.append(min_hint.height())
+            except Exception:
+                pass
+
+        for value in candidates:
+            normalized = self._normalize_dialog_size(value, 0)
+            if normalized > 0:
+                return normalized
+
+        declared = self._find_declared_min_size(self.child())
+        if declared:
+            return self._normalize_dialog_size(declared[1], self._FALLBACK_HEIGHT_PX)
+        return self._FALLBACK_HEIGHT_PX
     
     def _get_parent_qwidget(self):
         """Return the Qt widget of the dialog directly below this one in the stack.

@@ -32,7 +32,9 @@ def test_hello_world(backend_name=None):
         factory.createLabel( vbox, "Hello, World!" )
         factory.createPushButton( vbox, "OK" )
         dialog.open()
+        print("Dialog size at startup: %d x %d" % (dialog.width(), dialog.height()))
         event = dialog.waitForEvent()
+        print("Dialog size at exit: %d x %d" % (dialog.width(), dialog.height()))
         dialog.destroy()
 
         

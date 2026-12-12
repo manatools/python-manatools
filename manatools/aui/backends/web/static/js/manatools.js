@@ -45,6 +45,8 @@
         connectWebSocket();
         attachEventListeners();
         initContextMenuListeners();
+        window.addEventListener('resize', reportViewportSize);
+        reportViewportSize();
         const reloadBtn = document.getElementById('mana-reload-btn');
         if (reloadBtn) reloadBtn.addEventListener('click', function () { window.location.reload(); });
     }
@@ -73,6 +75,7 @@
                     .map(function (tr) { const t = tr.closest('.mana-ytable'); return t ? getWidgetId(t) : ''; })
                     .filter(Boolean);
                 sendEvent({ type: 'ready', ctx_token: ctxToken, deferred: deferred });
+                reportViewportSize();
             };
 
             ws.onmessage = function (event) {
@@ -127,6 +130,26 @@
                 body: JSON.stringify(eventData)
             }).catch(err => console.error('Failed to send event:', err));
         }
+    }
+
+    function reportViewportSize() {
+        const width = Math.max(
+            1,
+            window.innerWidth || 0,
+            document.documentElement ? (document.documentElement.clientWidth || 0) : 0
+        );
+        const height = Math.max(
+            1,
+            window.innerHeight || 0,
+            document.documentElement ? (document.documentElement.clientHeight || 0) : 0
+        );
+        sendEvent({
+            type: 'viewport',
+            data: {
+                width: width,
+                height: height,
+            }
+        });
     }
 
     // ============================================

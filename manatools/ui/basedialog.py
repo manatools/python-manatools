@@ -75,9 +75,43 @@ class BaseDialog :
     self._running = False
     self._eventManager = eventManager.EventManager()
     self._timeout = 0
+    self._width = 0
+    self._height = 0
     self._minSize = None
-    if minWidth > 0 and minHeight > 0 :
-      self._minSize = { 'minHeight' : minHeight, 'minWidth' : minWidth}
+    min_width = self._coerce_positive_int(minWidth, default=0)
+    min_height = self._coerce_positive_int(minHeight, default=0)
+    if min_width > 0 and min_height > 0 :
+      self._minSize = { 'minHeight' : min_height, 'minWidth' : min_width}
+      self._width = min_width
+      self._height = min_height
+
+  @staticmethod
+  def _coerce_positive_int(value, default=1):
+    '''
+    Return value as a positive int; fallback to default when invalid.
+    '''
+    try:
+      ivalue = int(value)
+    except Exception:
+      return int(default)
+    if ivalue <= 0:
+      return int(default)
+    return ivalue
+
+  def _sync_dialog_size(self):
+    '''
+    Refresh cached dialog size from backend accessors using safe normalization.
+    '''
+    if self.dialog is None:
+      return
+    try:
+      width = self.dialog.width()
+      height = self.dialog.height()
+    except Exception:
+      logger.exception("Failed to read dialog size from backend")
+      return
+    self._width = self._coerce_positive_int(width, default=self.width())
+    self._height = self._coerce_positive_int(height, default=self.height())
 
   @property 
   def running(self):
@@ -101,6 +135,26 @@ class BaseDialog :
     A value <= 0 means no timeout (wait forever).
     '''
     self._timeout = value if value >= 0 else 0
+
+  def height(self):
+    '''
+    Return the current dialog height as a positive integer.
+    '''
+    if self._height > 0:
+      return self._height
+    if self._minSize is not None:
+      return self._coerce_positive_int(self._minSize.get('minHeight', 1), default=1)
+    return 1
+  
+  def width(self):
+    '''
+    Return the current dialog width as a positive integer.
+    '''
+    if self._width > 0:
+      return self._width
+    if self._minSize is not None:
+      return self._coerce_positive_int(self._minSize.get('minWidth', 1), default=1)
+    return 1
 
   def UIlayout(self, layout):
     '''
@@ -139,6 +193,7 @@ class BaseDialog :
     run the Dialog
     '''
     self._setupUI()
+    self._sync_dialog_size()
 
     app = yui.YUI.app()
     backup_title = app.applicationTitle()
@@ -249,6 +304,8 @@ class BaseDialog :
           logger.warning("Unmanaged event type %s", eventType)
       else:
         pass
+
+      self._sync_dialog_size()
 
       self.doSomethingIntoLoop()
 

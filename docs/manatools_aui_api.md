@@ -384,8 +384,14 @@ dialog.isTopmostDialog()             -> bool
 ```python
 dialog.open()                        # present the dialog (called automatically by waitForEvent)
 dialog.isOpen()                      -> bool
+dialog.width()                       -> int   # current dialog width in pixels (positive)
+dialog.height()                      -> int   # current dialog height in pixels (positive)
 dialog.destroy(doThrow=True)         # close and remove from stack
 ```
+
+`width()` and `height()` always return positive integers that are safe to pass to
+size APIs such as `createMinSize()`. GUI backends return the current window size
+in pixels; terminal backends map the current character-grid size to pixels.
 
 ### Event loop
 

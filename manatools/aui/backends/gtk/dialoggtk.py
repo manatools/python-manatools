@@ -55,6 +55,8 @@ class _YDialogMeasureWindow(Gtk.Window):
 class YDialogGtk(YSingleChildContainerWidget):
     """Gtk4 dialog window with nested-loop event handling and default button support."""
     _open_dialogs = []
+    _FALLBACK_WIDTH_PX = 640
+    _FALLBACK_HEIGHT_PX = 480
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
         super().__init__()
@@ -109,6 +111,110 @@ class YDialogGtk(YSingleChildContainerWidget):
     
     def isOpen(self):
         return self._is_open
+
+    @staticmethod
+    def _normalize_dialog_size(value, fallback):
+        """Return a strictly positive integer size in pixels."""
+        try:
+            size = int(value)
+        except Exception:
+            size = 0
+        if size <= 0:
+            return int(fallback)
+        return size
+
+    def _declared_min_size(self):
+        """Return the largest declared MinSize (width, height) in the dialog subtree."""
+        root = self.child()
+        if root is None:
+            return None
+
+        best_w = 0
+        best_h = 0
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            try:
+                mw = int(getattr(node, "_min_width_px", 0) or 0)
+            except Exception:
+                mw = 0
+            try:
+                mh = int(getattr(node, "_min_height_px", 0) or 0)
+            except Exception:
+                mh = 0
+
+            if mw > 0 and mh > 0:
+                best_w = max(best_w, mw)
+                best_h = max(best_h, mh)
+
+            try:
+                if node.hasChildren():
+                    for ch in node.childrenBegin():
+                        stack.append(ch)
+            except Exception:
+                continue
+
+        if best_w > 0 and best_h > 0:
+            return (best_w, best_h)
+        return None
+
+    def width(self):
+        """Return the current dialog width in pixels as a positive int."""
+        candidates = []
+        if self._window is not None:
+            try:
+                candidates.append(self._window.get_width())
+            except Exception:
+                pass
+            try:
+                candidates.append(self._window.get_allocated_width())
+            except Exception:
+                pass
+            try:
+                default_size = self._window.get_default_size()
+                if isinstance(default_size, tuple) and len(default_size) == 2:
+                    candidates.append(default_size[0])
+            except Exception:
+                pass
+
+        for value in candidates:
+            normalized = self._normalize_dialog_size(value, 0)
+            if normalized > 0:
+                return normalized
+
+        declared = self._declared_min_size()
+        if declared:
+            return self._normalize_dialog_size(declared[0], self._FALLBACK_WIDTH_PX)
+        return self._FALLBACK_WIDTH_PX
+
+    def height(self):
+        """Return the current dialog height in pixels as a positive int."""
+        candidates = []
+        if self._window is not None:
+            try:
+                candidates.append(self._window.get_height())
+            except Exception:
+                pass
+            try:
+                candidates.append(self._window.get_allocated_height())
+            except Exception:
+                pass
+            try:
+                default_size = self._window.get_default_size()
+                if isinstance(default_size, tuple) and len(default_size) == 2:
+                    candidates.append(default_size[1])
+            except Exception:
+                pass
+
+        for value in candidates:
+            normalized = self._normalize_dialog_size(value, 0)
+            if normalized > 0:
+                return normalized
+
+        declared = self._declared_min_size()
+        if declared:
+            return self._normalize_dialog_size(declared[1], self._FALLBACK_HEIGHT_PX)
+        return self._FALLBACK_HEIGHT_PX
     
     def destroy(self, doThrow=True):
         self._clear_default_button()

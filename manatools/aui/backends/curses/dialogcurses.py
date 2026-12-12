@@ -34,6 +34,10 @@ class YDialogCurses(YSingleChildContainerWidget):
     """Ncurses dialog container with focus, help, and default button support."""
     _open_dialogs = []
     _current_dialog = None
+    _CELL_WIDTH_PX = 8
+    _CELL_HEIGHT_PX = 16
+    _FALLBACK_COLS = 80
+    _FALLBACK_ROWS = 24
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
         super().__init__()
@@ -131,6 +135,58 @@ class YDialogCurses(YSingleChildContainerWidget):
     
     def isOpen(self):
         return self._is_open
+
+    @classmethod
+    def _cells_to_width_px(cls, cols):
+        try:
+            cols = int(cols)
+        except Exception:
+            cols = cls._FALLBACK_COLS
+        if cols <= 0:
+            cols = cls._FALLBACK_COLS
+        return max(1, cols * cls._CELL_WIDTH_PX)
+
+    @classmethod
+    def _cells_to_height_px(cls, rows):
+        try:
+            rows = int(rows)
+        except Exception:
+            rows = cls._FALLBACK_ROWS
+        if rows <= 0:
+            rows = cls._FALLBACK_ROWS
+        return max(1, rows * cls._CELL_HEIGHT_PX)
+
+    def _terminal_cells(self):
+        """Return terminal size as (rows, cols), with safe defaults."""
+        try:
+            if getattr(self, "_backend_widget", None) is not None:
+                rows, cols = self._backend_widget.getmaxyx()
+                if rows > 0 and cols > 0:
+                    return rows, cols
+        except Exception:
+            pass
+
+        try:
+            ui = yui_mod.YUI.ui()
+            stdscr = getattr(ui, "_stdscr", None)
+            if stdscr is not None:
+                rows, cols = stdscr.getmaxyx()
+                if rows > 0 and cols > 0:
+                    return rows, cols
+        except Exception:
+            pass
+
+        return self._FALLBACK_ROWS, self._FALLBACK_COLS
+
+    def width(self):
+        """Return the dialog width in pixels (terminal grid mapped with 1 cell = 8 px)."""
+        _rows, cols = self._terminal_cells()
+        return self._cells_to_width_px(cols)
+
+    def height(self):
+        """Return the dialog height in pixels (terminal grid mapped with 1 row = 16 px)."""
+        rows, _cols = self._terminal_cells()
+        return self._cells_to_height_px(rows)
 
     def mark_dirty(self):
         """Signal that the dialog visual state has changed and needs a redraw.
