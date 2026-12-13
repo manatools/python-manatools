@@ -59,6 +59,7 @@ classifiers = [
    "Development Status :: 3 - Alpha",
    "Intended Audience :: Developers",
    "Operating System :: POSIX :: Linux",
+   "Operating System :: Microsoft :: Windows",
    "Topic :: System :: Operating System",
 ]
 
