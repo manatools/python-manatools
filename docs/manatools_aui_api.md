@@ -384,8 +384,23 @@ dialog.isTopmostDialog()             -> bool
 ```python
 dialog.open()                        # present the dialog (called automatically by waitForEvent)
 dialog.isOpen()                      -> bool
+dialog.width()                       -> int   # current dialog width in pixels (positive)
+dialog.height()                      -> int   # current dialog height in pixels (positive)
+dialog.setSize(w: int, h: int)      # request a dialog size in pixels
 dialog.destroy(doThrow=True)         # close and remove from stack
 ```
+
+`width()` and `height()` always return positive integers that are safe to pass to
+size APIs such as `createMinSize()`. GUI backends return the current window size
+in pixels; terminal backends map the current character-grid size to pixels.
+
+`setSize(w, h)` validates that both values are positive integers and ignores
+invalid requests. On Qt and GTK it behaves like a manual window resize:
+if called before `open()` the dialog starts with that size, if called after
+`open()` it is applied to the live window. Existing minimum-size constraints
+(such as `createMinSize()`) are always respected, so the effective size never
+goes below the established minimum. NCurses and Web backends intentionally
+implement `setSize()` as a no-op.
 
 ### Event loop
 

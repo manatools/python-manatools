@@ -201,10 +201,10 @@ class YTableGtk(YSelectionWidget):
         }
         """
         try:
-            try:
-                css_provider.load_from_data(css, -1)
-            except TypeError:
-                css_provider.load_from_data(css.encode())
+            if hasattr(css_provider, "load_from_string"):
+                css_provider.load_from_string(css)
+            else:
+                css_provider.load_from_data(css.encode("utf-8"))
             display = Gdk.Display.get_default()
             if display:
                 Gtk.StyleContext.add_provider_for_display(
@@ -213,7 +213,7 @@ class YTableGtk(YSelectionWidget):
                 )
                 YTableGtk._css_provider_installed = True
         except Exception as exc:
-            self._logger.debug("CSS setup failed: %s", exc)
+            self._logger.exception("CSS setup failed: %s", exc)
 
     # ------------------------------------------------------------------
     # Widget creation
@@ -256,9 +256,9 @@ class YTableGtk(YSelectionWidget):
         self._column_view.set_hexpand(True)
         self._column_view.set_vexpand(True)
         try:
-            self._column_view.get_style_context().add_class("y-table")
-        except Exception:
-            pass
+            self._column_view.add_css_class("y-table")
+        except Exception as exc:
+            self._logger.exception("Failed to add CSS class to column view: %s", exc)
 
         # Wire the ColumnView's built-in sorter to SortListModel so that
         # clicking a header automatically sorts the model.

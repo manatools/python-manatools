@@ -1,6 +1,11 @@
 Python-manatools
 ================
 0.99.6
+   NEW
+   - Qt: YTable now distributes the available width proportionally across columns,
+     filling the viewport and matching GTK behavior on initial show and resize.
+   - Added width and height methods to YDialog. That allows to know the last dimension set by user.
+   - Added setSize(w, h) to YDialog: implemented on Qt and GTK with minimum-size clamping; no-op on ncurses and web.
    - Added Windows support for the Qt, GTK (MSYS2), NCurses and Web backends (Matteo Pasotti):
      dbus-python is now installed on Linux only, windows-curses on Windows only;
      manatools.services raises RuntimeError where systemd is not available; settings use

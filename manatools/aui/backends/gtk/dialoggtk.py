@@ -55,6 +55,9 @@ class _YDialogMeasureWindow(Gtk.Window):
 class YDialogGtk(YSingleChildContainerWidget):
     """Gtk4 dialog window with nested-loop event handling and default button support."""
     _open_dialogs = []
+    _FALLBACK_WIDTH_PX = 640
+    _FALLBACK_HEIGHT_PX = 480
+    _MAX_DIALOG_SIZE_PX = 100000
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
         super().__init__()
@@ -70,6 +73,7 @@ class YDialogGtk(YSingleChildContainerWidget):
         self._default_button = None
         self._default_key_controller = None
         self._content_widget = None
+        self._requested_size = None
         YDialogGtk._open_dialogs.append(self)
         self._logger = logging.getLogger(f"manatools.aui.gtk.{self.__class__.__name__}")
     
@@ -109,6 +113,162 @@ class YDialogGtk(YSingleChildContainerWidget):
     
     def isOpen(self):
         return self._is_open
+
+    @staticmethod
+    def _normalize_dialog_size(value, fallback):
+        """Return a strictly positive integer size in pixels."""
+        try:
+            size = int(value)
+        except Exception:
+            size = 0
+        if size <= 0:
+            return int(fallback)
+        return size
+
+    @classmethod
+    def _parse_size_input(cls, width, height):
+        """Validate setSize() inputs and return a tuple (width, height) or None."""
+        for value in (width, height):
+            if isinstance(value, bool) or not isinstance(value, int):
+                return None
+        if width <= 0 or height <= 0:
+            return None
+        if width > cls._MAX_DIALOG_SIZE_PX or height > cls._MAX_DIALOG_SIZE_PX:
+            return None
+        return (int(width), int(height))
+
+    def _minimum_dialog_size(self):
+        """Return effective dialog minimum size as (width, height)."""
+        min_w = 1
+        min_h = 1
+        declared = self._declared_min_size()
+        if declared:
+            try:
+                min_w = max(min_w, int(declared[0]))
+                min_h = max(min_h, int(declared[1]))
+            except Exception:
+                pass
+
+        if self._window is not None:
+            try:
+                hmin = self._window.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
+                min_w = max(min_w, int(hmin))
+            except Exception:
+                pass
+            try:
+                vmin = self._window.measure(Gtk.Orientation.VERTICAL, -1)[0]
+                min_h = max(min_h, int(vmin))
+            except Exception:
+                pass
+        return (max(1, min_w), max(1, min_h))
+
+    def _apply_requested_size(self):
+        """Apply a pending setSize() request respecting minimum constraints."""
+        if self._window is None or self._requested_size is None:
+            return
+        req_w, req_h = self._requested_size
+        min_w, min_h = self._minimum_dialog_size()
+        target_w = max(req_w, min_w)
+        target_h = max(req_h, min_h)
+        try:
+            self._window.set_default_size(int(target_w), int(target_h))
+        except Exception:
+            self._logger.exception("Failed to apply dialog size request", exc_info=True)
+
+    def setSize(self, w, h):
+        """Request a dialog size in pixels; invalid values are ignored."""
+        parsed = self._parse_size_input(w, h)
+        if parsed is None:
+            self._logger.warning("Ignoring invalid setSize(%r, %r) request", w, h)
+            return
+        self._requested_size = parsed
+        if self._window is not None:
+            self._apply_requested_size()
+
+    def _declared_min_size(self):
+        """Return the largest declared MinSize (width, height) in the dialog subtree."""
+        root = self.child()
+        if root is None:
+            return None
+
+        best_w = 0
+        best_h = 0
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            try:
+                mw = int(getattr(node, "_min_width_px", 0) or 0)
+            except Exception:
+                mw = 0
+            try:
+                mh = int(getattr(node, "_min_height_px", 0) or 0)
+            except Exception:
+                mh = 0
+
+            if mw > 0 and mh > 0:
+                best_w = max(best_w, mw)
+                best_h = max(best_h, mh)
+
+            try:
+                if node.hasChildren():
+                    for ch in node.childrenBegin():
+                        stack.append(ch)
+            except Exception:
+                continue
+
+        if best_w > 0 and best_h > 0:
+            return (best_w, best_h)
+        return None
+
+    def width(self):
+        """Return the current dialog width in pixels as a positive int."""
+        candidates = []
+        if self._window is not None:
+            try:
+                candidates.append(self._window.get_width())
+            except Exception:
+                pass
+            try:
+                default_size = self._window.get_default_size()
+                if isinstance(default_size, tuple) and len(default_size) == 2:
+                    candidates.append(default_size[0])
+            except Exception:
+                pass
+
+        for value in candidates:
+            normalized = self._normalize_dialog_size(value, 0)
+            if normalized > 0:
+                return normalized
+
+        declared = self._declared_min_size()
+        if declared:
+            return self._normalize_dialog_size(declared[0], self._FALLBACK_WIDTH_PX)
+        return self._FALLBACK_WIDTH_PX
+
+    def height(self):
+        """Return the current dialog height in pixels as a positive int."""
+        candidates = []
+        if self._window is not None:
+            try:
+                candidates.append(self._window.get_height())
+            except Exception:
+                pass
+            try:
+                default_size = self._window.get_default_size()
+                if isinstance(default_size, tuple) and len(default_size) == 2:
+                    candidates.append(default_size[1])
+            except Exception:
+                pass
+
+        for value in candidates:
+            normalized = self._normalize_dialog_size(value, 0)
+            if normalized > 0:
+                return normalized
+
+        declared = self._declared_min_size()
+        if declared:
+            return self._normalize_dialog_size(declared[1], self._FALLBACK_HEIGHT_PX)
+        return self._FALLBACK_HEIGHT_PX
     
     def destroy(self, doThrow=True):
         self._clear_default_button()
@@ -495,6 +655,10 @@ class YDialogGtk(YSingleChildContainerWidget):
                 self._window.add(content)
             except Exception:
                 pass
+        try:
+            self._apply_requested_size()
+        except Exception:
+            self._logger.exception("Failed to apply requested initial dialog size", exc_info=True)
 
         self._backend_widget = self._window
         self._backend_widget.set_sensitive(self._enabled)
