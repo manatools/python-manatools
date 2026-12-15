@@ -107,3 +107,40 @@ def test_web_dialog_size_uses_reported_viewport_when_available():
             dialog.destroy(doThrow=False)
         except Exception:
             pass
+
+
+def test_gtk_dialog_size_is_kept_after_window_close():
+    """The last window size is still readable once the user closed the window."""
+    _factory_cls, dialog_cls = _load_backend(
+        "manatools.aui.yui_gtk",
+        "YWidgetFactoryGtk",
+        "YDialogGtk",
+        "GTK backend unavailable",
+    )
+
+    class _FakeWindow:
+        @staticmethod
+        def get_width():
+            return 1200
+
+        @staticmethod
+        def get_height():
+            return 800
+
+        @staticmethod
+        def get_default_size():
+            return (1200, 800)
+
+        @staticmethod
+        def destroy():
+            pass
+
+    dialog = dialog_cls()
+    try:
+        dialog._window = _FakeWindow()
+        dialog._on_delete_event()
+        assert dialog._window is None
+        assert (dialog.width(), dialog.height()) == (1200, 800)
+    finally:
+        if dialog in dialog_cls._open_dialogs:
+            dialog.destroy(doThrow=False)
