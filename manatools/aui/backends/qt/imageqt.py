@@ -38,56 +38,57 @@ class YImageQt(YWidget):
         return self._imageFileName
 
     def setImage(self, imageFileName):
+        """Show *imageFileName* (an image file path or a theme icon name).
+
+        A name that cannot be loaded, the empty one included, clears the
+        widget: the previous image never stays on screen.
+        """
         try:
             self._imageFileName = imageFileName
-            if getattr(self, '_backend_widget', None) is not None:
-                # Try resolving via common Qt helper (theme icon or filesystem)
-                try:
-                    ico = _qt_resolve_icon(imageFileName)
-                except Exception:
-                    ico = None
-                if ico is not None:
-                    try:
-                        self._qicon = ico
-                        self._pixmap = None
-                        # update aspect ratio from icon's largest available size
-                        try:
-                            sizes = ico.availableSizes()
-                            if sizes:
-                                s = max(sizes, key=lambda sz: sz.width()*sz.height())
-                                self._aspect_ratio = max(0.0001, float(s.width()) / float(s.height() or 1))
-                            else:
-                                self._aspect_ratio = 1.0
-                        except Exception:
-                            self._aspect_ratio = 1.0
-                        # re-apply constraints and redraw
-                        self._apply_size_policy()
-                        self._apply_pixmap()
-                        return
-                    except Exception:
-                        pass
-
-                # Fallback: try loading as pixmap from filesystem
-                if os.path.exists(imageFileName):
-                    try:
-                        self._pixmap = QtGui.QPixmap(imageFileName)
-                        # update aspect ratio from pixmap
-                        try:
-                            w = self._pixmap.width()
-                            h = self._pixmap.height()
-                            if w > 0 and h > 0:
-                                self._aspect_ratio = max(0.0001, float(w) / float(h))
-                        except Exception:
-                            pass
-                        # re-apply constraints and redraw
-                        self._apply_size_policy()
-                        self._apply_pixmap()
-                    except Exception:
-                        self._logger.exception("setImage: failed to load QPixmap %s", imageFileName)
-                else:
-                    self._logger.error("setImage: file not found: %s", imageFileName)
+            if getattr(self, '_backend_widget', None) is None:
+                return
+            self._qicon = None
+            self._pixmap = None
+            self._aspect_ratio = 1.0
+            if imageFileName:
+                self._load_source(imageFileName)
+                if self._qicon is None and self._pixmap is None:
+                    self._logger.warning("setImage: cannot load image: %s", imageFileName)
+            self._apply_size_policy()
+            self._apply_pixmap()
+            self._backend_widget.updateGeometry()
         except Exception:
             self._logger.exception("setImage failed")
+
+    def _load_source(self, imageFileName):
+        """Set _qicon or _pixmap, and _aspect_ratio, from *imageFileName*."""
+        # Common Qt helper first: theme icon or file.
+        try:
+            ico = _qt_resolve_icon(imageFileName)
+        except Exception:
+            ico = None
+        if ico is not None and not ico.isNull():
+            size = None
+            try:
+                sizes = ico.availableSizes()
+                if sizes:
+                    size = max(sizes, key=lambda sz: sz.width() * sz.height())
+            except Exception:
+                size = None
+            # A file that is no image gives an icon that paints nothing.
+            probe = ico.pixmap(size if size is not None else QtCore.QSize(32, 32))
+            if probe is not None and not probe.isNull():
+                self._qicon = ico
+                if size is not None and size.height() > 0:
+                    self._aspect_ratio = max(0.0001, float(size.width()) / float(size.height()))
+                return
+        # Fallback: plain pixmap from a file path (never a bare name: it
+        # would be probed in the current directory).
+        if (os.path.isabs(imageFileName) or os.sep in imageFileName) and os.path.isfile(imageFileName):
+            pm = QtGui.QPixmap(imageFileName)
+            if not pm.isNull():
+                self._pixmap = pm
+                self._aspect_ratio = max(0.0001, float(pm.width()) / float(pm.height() or 1))
 
     def autoScale(self):
         return bool(self._auto_scale)
@@ -108,6 +109,8 @@ class YImageQt(YWidget):
         self._zero_size[dim] = bool(zeroSize)
         try:
             self._apply_size_policy()
+            if getattr(self, '_backend_widget', None) is not None:
+                self._backend_widget.updateGeometry()
         except Exception:
             pass
 
@@ -132,11 +135,19 @@ class YImageQt(YWidget):
                     Stretchable dimensions report 0 so the layout can freely
                     allocate space to this widget.
                     """
-                    if self._owner._auto_scale:
-                        return super().sizeHint()
+                    owner = self._owner
                     base_hint = super().sizeHint()
-                    width  = 0 if self._owner.stretchable(YUIDimension.YD_HORIZ) else base_hint.width()
-                    height = 0 if self._owner.stretchable(YUIDimension.YD_VERT)  else base_hint.height()
+                    width, height = base_hint.width(), base_hint.height()
+                    if not owner._auto_scale:
+                        if owner.stretchable(YUIDimension.YD_HORIZ):
+                            width = 0
+                        if owner.stretchable(YUIDimension.YD_VERT):
+                            height = 0
+                    # setZeroSize(): no preferred size in that dimension
+                    if owner.hasZeroSize(YUIDimension.YD_HORIZ):
+                        width = 0
+                    if owner.hasZeroSize(YUIDimension.YD_VERT):
+                        height = 0
                     return QtCore.QSize(width, height)
 
                 def minimumSizeHint(self) -> QtCore.QSize:
@@ -146,9 +157,12 @@ class YImageQt(YWidget):
                     """
                     if self._owner._auto_scale:
                         return QtCore.QSize(0, 0)
+                    owner = self._owner
                     base_hint = super().minimumSizeHint()
-                    width  = 0 if self._owner.stretchable(YUIDimension.YD_HORIZ) else base_hint.width()
-                    height = 0 if self._owner.stretchable(YUIDimension.YD_VERT)  else base_hint.height()
+                    width  = 0 if (owner.stretchable(YUIDimension.YD_HORIZ)
+                                   or owner.hasZeroSize(YUIDimension.YD_HORIZ)) else base_hint.width()
+                    height = 0 if (owner.stretchable(YUIDimension.YD_VERT)
+                                   or owner.hasZeroSize(YUIDimension.YD_VERT)) else base_hint.height()
                     return QtCore.QSize(width, height)
 
             self._backend_widget = _ImageLabel(self)
@@ -255,10 +269,16 @@ class YImageQt(YWidget):
                 if src_icon is not None:
                     pm = src_icon.pixmap(QtCore.QSize(target_w, target_h))
                     if pm and not pm.isNull():
+                        # QIcon never hands out a pixmap larger than its
+                        # source: scale up to fit the area when it is smaller.
+                        fit = pm.size().scaled(QtCore.QSize(target_w, max(1, size.height())),
+                                               QtCore.Qt.KeepAspectRatio)
+                        if fit != pm.size():
+                            pm = pm.scaled(fit, QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
                         self._backend_widget.setPixmap(pm)
                         return
                 if src_pm is not None:
-                    scaled = src_pm.scaled(QtCore.QSize(target_w, target_h), QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
+                    scaled = src_pm.scaled(QtCore.QSize(target_w, max(1, size.height())), QtCore.Qt.KeepAspectRatio, QtCore.Qt.SmoothTransformation)
                     self._backend_widget.setPixmap(scaled)
                 else:
                     self._backend_widget.clear()
