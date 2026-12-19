@@ -260,6 +260,16 @@ class YDialogWeb(YSingleChildContainerWidget):
     def isOpen(self) -> bool:
         return self._is_open
 
+    def activate(self) -> bool:
+        """Focus the browser page showing this open dialog."""
+        if not self._is_open:
+            return False
+        self._broadcast({
+            "type": "activate",
+            "dialog_id": self.id(),
+        })
+        return True
+
     def _declared_min_size(self):
         """Return the largest declared MinSize (width, height) in the dialog subtree."""
         root = self.child()

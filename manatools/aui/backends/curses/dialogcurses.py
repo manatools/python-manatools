@@ -142,6 +142,35 @@ class YDialogCurses(YSingleChildContainerWidget):
     def isOpen(self):
         return self._is_open
 
+    def activate(self) -> bool:
+        """Make this open dialog current and request a redraw."""
+        if not self._is_open:
+            return False
+
+        current_dialog = YDialogCurses._current_dialog
+        if current_dialog is not None and current_dialog is not self:
+            focused_widget = getattr(current_dialog, "_focused_widget", None)
+            if focused_widget is not None:
+                focused_widget._focused = False
+
+        if self in YDialogCurses._open_dialogs:
+            YDialogCurses._open_dialogs.remove(self)
+            YDialogCurses._open_dialogs.append(self)
+        YDialogCurses._current_dialog = self
+
+        if self._focused_widget is None:
+            focusable = self._find_focusable_widgets()
+            if focusable:
+                self._focused_widget = (
+                    self._default_button
+                    if self._default_button in focusable
+                    else focusable[0]
+                )
+        if self._focused_widget is not None:
+            self._focused_widget._focused = True
+        self._needs_redraw = True
+        return True
+
     @classmethod
     def _cells_to_width_px(cls, cols):
         try:

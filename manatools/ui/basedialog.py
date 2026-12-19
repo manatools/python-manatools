@@ -267,6 +267,16 @@ class BaseDialog :
           logger.exception("Failed to destroy dialog during cleanup")
         self.dialog = None
 
+  def activate(self):
+    '''Restore and focus this dialog through its active UI backend.
+
+    Returns True when the backend activated an open dialog, or False when
+    this dialog has not been opened or is no longer open.
+    '''
+    if self.dialog is None:
+      return False
+    return self.dialog.activate()
+
   @property
   def eventManager(self):
     '''

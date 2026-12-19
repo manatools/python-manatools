@@ -137,6 +137,15 @@ class YDialogQt(YSingleChildContainerWidget):
     def isOpen(self):
          return self._is_open
 
+    def activate(self) -> bool:
+        """Restore and focus this dialog if it is open."""
+        if not self._is_open or self._qwidget is None:
+            return False
+        self._qwidget.showNormal()
+        self._qwidget.raise_()
+        self._qwidget.activateWindow()
+        return True
+
     @staticmethod
     def _normalize_dialog_size(value, fallback):
         """Return a strictly positive integer size in pixels."""
