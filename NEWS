@@ -6,7 +6,12 @@ Python-manatools
      filling the viewport and matching GTK behavior on initial show and resize.
    - Added width and height methods to YDialog. That allows to know the last dimension set by user.
    - Added setSize(w, h) to YDialog: implemented on Qt and GTK with minimum-size clamping; no-op on ncurses and web.
- 
+   - Added Windows support for the Qt, GTK (MSYS2), NCurses and Web backends (Matteo Pasotti):
+     dbus-python is now installed on Linux only, windows-curses on Windows only;
+     manatools.services raises RuntimeError where systemd is not available; settings use
+     %PROGRAMDATA% and %APPDATA%; icon themes are searched in MANATOOLS_ICON_PATH and the
+     Python prefix, and tools/install-icon-theme.ps1 installs Breeze icons on Windows.
+
 0.99.5
    - Added YTable row activation with YEventReason.Activated via double-click or Enter across Qt, GTK, NCurses and Web backends.
    - Improved NCurses dialog lifecycle by restoring curses terminal mode when reopening dialogs after the last dialog closes.
