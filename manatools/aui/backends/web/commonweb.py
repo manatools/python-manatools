@@ -274,7 +274,10 @@ def resolve_image_src(filename: str) -> str:
     if filename.startswith(('http://', 'https://', 'data:')):
         return filename
 
-    if os.path.isabs(filename) or os.sep in filename:
+    # A path separator marks a file path; os.altsep covers '/' on Windows.
+    is_file_path = (os.path.isabs(filename) or os.sep in filename
+                    or (os.altsep is not None and os.altsep in filename))
+    if is_file_path:
         if os.path.isfile(filename):
             try:
                 mime, _ = mimetypes.guess_type(filename)
