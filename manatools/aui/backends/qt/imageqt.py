@@ -16,10 +16,15 @@ from ...yui_common import *
 from .commonqt import _resolve_icon as _qt_resolve_icon
 
 
+# Size a theme icon is shown at when it has no pixel size of its own, the
+# same on every backend (GTK looks it up at 48, the web CSS sizes it to 48).
+THEME_ICON_SIZE_PX = 48
+
+
 class YImageQt(YWidget):
     def __init__(self, parent=None, imageFileName="", fallBackName=None):
         super().__init__(parent)
-        self._imageFileName = imageFileName
+        self._imageFileName = check_image_name(imageFileName)
         # fallBackName is reserved for text-mode backends; ignored here.
         self._fallback_name = fallBackName
         self._auto_scale = False
@@ -41,8 +46,10 @@ class YImageQt(YWidget):
         """Show *imageFileName* (an image file path or a theme icon name).
 
         A name that cannot be loaded, the empty one included, clears the
-        widget: the previous image never stays on screen.
+        widget: the previous image never stays on screen.  A name that is not
+        a string raises TypeError and changes nothing.
         """
+        check_image_name(imageFileName)
         try:
             self._imageFileName = imageFileName
             if getattr(self, '_backend_widget', None) is None:
@@ -76,7 +83,8 @@ class YImageQt(YWidget):
             except Exception:
                 size = None
             # A file that is no image gives an icon that paints nothing.
-            probe = ico.pixmap(size if size is not None else QtCore.QSize(32, 32))
+            probe = ico.pixmap(size if size is not None
+                               else QtCore.QSize(THEME_ICON_SIZE_PX, THEME_ICON_SIZE_PX))
             if probe is not None and not probe.isNull():
                 self._qicon = ico
                 if size is not None and size.height() > 0:
@@ -84,7 +92,7 @@ class YImageQt(YWidget):
                 return
         # Fallback: plain pixmap from a file path (never a bare name: it
         # would be probed in the current directory).
-        if (os.path.isabs(imageFileName) or os.sep in imageFileName) and os.path.isfile(imageFileName):
+        if looks_like_file_path(imageFileName) and os.path.isfile(imageFileName):
             pm = QtGui.QPixmap(imageFileName)
             if not pm.isNull():
                 self._pixmap = pm
@@ -94,8 +102,9 @@ class YImageQt(YWidget):
         return bool(self._auto_scale)
 
     def setAutoScale(self, on=True):
+        check_bool(on, "on")
         try:
-            self._auto_scale = bool(on)
+            self._auto_scale = on
             # If autoscale is enabled, let Qt expand the widget when stretchable
             self._apply_size_policy()
             self._apply_pixmap()
@@ -103,10 +112,13 @@ class YImageQt(YWidget):
             self._logger.exception("setAutoScale failed")
 
     def hasZeroSize(self, dim):
+        check_dimension(dim)
         return bool(self._zero_size.get(dim, False))
 
     def setZeroSize(self, dim, zeroSize=True):
-        self._zero_size[dim] = bool(zeroSize)
+        check_dimension(dim)
+        check_bool(zeroSize, "zeroSize")
+        self._zero_size[dim] = zeroSize
         try:
             self._apply_size_policy()
             if getattr(self, '_backend_widget', None) is not None:
@@ -219,7 +231,7 @@ class YImageQt(YWidget):
                             pm_w, pm_h = self._pixmap.width(), self._pixmap.height()
                         elif getattr(self, "_qicon", None) is not None:
                             # Derive natural size from the icon's available sizes
-                            pm_w, pm_h = 32, 32
+                            pm_w = pm_h = THEME_ICON_SIZE_PX
                             try:
                                 sizes = self._qicon.availableSizes()
                                 if sizes:
@@ -286,8 +298,8 @@ class YImageQt(YWidget):
 
             # AutoScale OFF => stretch along selected dimensions, allow deformation.
             # For non-stretchable axes use the source's natural size.
-            # If the source is a theme icon (no pixmap), query available sizes; default 32px.
-            nat_w = nat_h = 32
+            # If the source is a theme icon (no pixmap), query available sizes.
+            nat_w = nat_h = THEME_ICON_SIZE_PX
             if src_pm is not None:
                 nat_w, nat_h = src_pm.width(), src_pm.height()
             elif src_icon is not None:
@@ -318,6 +330,8 @@ class YImageQt(YWidget):
             self._logger.exception("_apply_pixmap failed")
 
     def setStretchable(self, dim, new_stretch):
+        check_dimension(dim)
+        check_bool(new_stretch, "new_stretch")
         try:
             super().setStretchable(dim, new_stretch)
         except Exception:
