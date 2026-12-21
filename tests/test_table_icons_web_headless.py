@@ -52,6 +52,13 @@ def main():
     check("loader: file path inlined", resolve_image_src(png).startswith("data:image/png;base64,"))
     check("loader: missing file", resolve_image_src(os.path.join(tmp, "nope.png")) == "")
     check("loader: unsafe name", resolve_image_src('x" onerror="alert(1)') == "")
+    # On Windows a relative path may use '/' (os.altsep): still a file path,
+    # never a bare icon name.  On POSIX '/' is os.sep, so this also passes.
+    rel = os.path.relpath(png)
+    check("loader: relative path with slashes",
+          resolve_image_src(rel.replace(os.sep, "/")).startswith("data:image/png;base64,"), rel)
+    check("loader: slash path never an icon route",
+          not resolve_image_src("no/such/dir/icon.png").startswith("/icon/"))
     check("loader: empty", resolve_image_src("") == "" and resolve_image_src(None) == "")
 
     header = YTableHeader()
