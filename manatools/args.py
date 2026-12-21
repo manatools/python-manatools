@@ -10,6 +10,7 @@ Author:  Papoteur
 import argparse
 import gettext
 import os
+import sys
 
 class AppArgs :
     '''
@@ -19,6 +20,10 @@ class AppArgs :
     '''
     def __init__(self, command, localedir='/usr/share/locale', strings_domain='python-manatools') :
 
+        # Windows has no /usr/share/locale; None selects gettext's default,
+        # <sys.base_prefix>/share/locale
+        if sys.platform == 'win32' and localedir == '/usr/share/locale':
+            localedir = None
         translator = gettext.translation(strings_domain, localedir=localedir, fallback=True)
         tr = translator.gettext
 

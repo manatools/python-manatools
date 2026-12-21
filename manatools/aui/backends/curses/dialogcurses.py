@@ -30,6 +30,12 @@ if not logging.getLogger().handlers:
     _mod_logger.addHandler(_h)
     _mod_logger.setLevel(logging.INFO)
 
+# Enter arrives as '\r' or KEY_ENTER on some terminals and as PADENTER from
+# the numeric keypad under PDCurses (windows-curses); widgets only handle '\n'.
+_ENTER_KEYS = {ord('\r'), curses.KEY_ENTER}
+if hasattr(curses, 'PADENTER'):
+    _ENTER_KEYS.add(curses.PADENTER)
+
 class YDialogCurses(YSingleChildContainerWidget):
     """Ncurses dialog container with focus, help, and default button support."""
     _open_dialogs = []
@@ -135,6 +141,35 @@ class YDialogCurses(YSingleChildContainerWidget):
     
     def isOpen(self):
         return self._is_open
+
+    def activate(self) -> bool:
+        """Make this open dialog current and request a redraw."""
+        if not self._is_open:
+            return False
+
+        current_dialog = YDialogCurses._current_dialog
+        if current_dialog is not None and current_dialog is not self:
+            focused_widget = getattr(current_dialog, "_focused_widget", None)
+            if focused_widget is not None:
+                focused_widget._focused = False
+
+        if self in YDialogCurses._open_dialogs:
+            YDialogCurses._open_dialogs.remove(self)
+            YDialogCurses._open_dialogs.append(self)
+        YDialogCurses._current_dialog = self
+
+        if self._focused_widget is None:
+            focusable = self._find_focusable_widgets()
+            if focusable:
+                self._focused_widget = (
+                    self._default_button
+                    if self._default_button in focusable
+                    else focusable[0]
+                )
+        if self._focused_widget is not None:
+            self._focused_widget._focused = True
+        self._needs_redraw = True
+        return True
 
     @classmethod
     def _cells_to_width_px(cls, cols):
@@ -700,6 +735,9 @@ class YDialogCurses(YSingleChildContainerWidget):
                         break
                     time.sleep(0.01)
                     continue
+
+                if key in _ENTER_KEYS:
+                    key = ord('\n')
                 
                 #any key received, clear help overlay if active
                 self._help_overlay_text = None
@@ -730,6 +768,13 @@ class YDialogCurses(YSingleChildContainerWidget):
                     self._post_event(YCancelEvent())
                     break
                 elif key == curses.KEY_RESIZE:
+                    # PDCurses (Windows) only picks up the new console size
+                    # after resize_term(0, 0)
+                    if sys.platform == 'win32':
+                        try:
+                            curses.resize_term(0, 0)
+                        except Exception:
+                            pass
                     # Debounce resize; do not redraw immediately to avoid flicker
                     try:
                         new_h, new_w = ui._stdscr.getmaxyx()

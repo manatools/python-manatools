@@ -173,6 +173,9 @@
                 hideIdle();
                 showModal(message.dialog_id, message.html, message.element_id);
                 break;
+            case 'activate':
+                activateDialog(message.dialog_id);
+                break;
             case 'hide_modal':
                 if (ctxMenu && message.dialog_id && ctxMenu.dialogId === message.dialog_id) {
                     closeContextMenu(true);
@@ -284,6 +287,27 @@
     function hideModal(dialogId, elementId) {
         const modal = findModal(dialogId, elementId);
         if (modal) modal.remove();
+    }
+
+    function activateDialog(dialogId) {
+        const target = findModal(dialogId) || document.getElementById('mana-app');
+        if (!target) return;
+
+        try {
+            window.focus();
+        } catch (_error) {
+            // Browser focus may be restricted by the host environment.
+        }
+
+        const focusable = target.querySelector(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+            'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        const focusTarget = focusable || target;
+        if (focusTarget === target && !target.hasAttribute('tabindex')) {
+            target.tabIndex = -1;
+        }
+        focusTarget.focus({ preventScroll: true });
     }
 
     function applyUpdates(updates) {

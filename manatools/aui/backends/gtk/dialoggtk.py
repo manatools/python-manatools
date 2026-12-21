@@ -74,6 +74,7 @@ class YDialogGtk(YSingleChildContainerWidget):
         self._default_key_controller = None
         self._content_widget = None
         self._requested_size = None
+        self._last_size = None
         YDialogGtk._open_dialogs.append(self)
         self._logger = logging.getLogger(f"manatools.aui.gtk.{self.__class__.__name__}")
     
@@ -113,6 +114,13 @@ class YDialogGtk(YSingleChildContainerWidget):
     
     def isOpen(self):
         return self._is_open
+
+    def activate(self) -> bool:
+        """Present this dialog if it is open."""
+        if not self._is_open or self._window is None:
+            return False
+        self._window.present()
+        return True
 
     @staticmethod
     def _normalize_dialog_size(value, fallback):
@@ -234,6 +242,8 @@ class YDialogGtk(YSingleChildContainerWidget):
                     candidates.append(default_size[0])
             except Exception:
                 pass
+        elif self._last_size is not None:
+            candidates.append(self._last_size[0])
 
         for value in candidates:
             normalized = self._normalize_dialog_size(value, 0)
@@ -259,6 +269,8 @@ class YDialogGtk(YSingleChildContainerWidget):
                     candidates.append(default_size[1])
             except Exception:
                 pass
+        elif self._last_size is not None:
+            candidates.append(self._last_size[1])
 
         for value in candidates:
             normalized = self._normalize_dialog_size(value, 0)
@@ -273,6 +285,9 @@ class YDialogGtk(YSingleChildContainerWidget):
     def destroy(self, doThrow=True):
         self._clear_default_button()
         if self._window:
+            # Keep the size readable after the window is gone: callers query
+            # width()/height() once they get the cancel event.
+            self._last_size = (self.width(), self.height())
             try:
                 self._window.destroy()
             except Exception:
