@@ -4,7 +4,8 @@ import re
 import base64
 import mimetypes
 import logging
-from ...yui_common import YWidget, YUIDimension
+from ...yui_common import (YWidget, YUIDimension, check_bool, check_dimension,
+                           check_image_name, looks_like_file_path)
 from .commonweb import widget_attrs, escape_attr, schedule_update_if_open
 
 logger = logging.getLogger("manatools.aui.web.YImageWeb")
@@ -12,18 +13,26 @@ logger = logging.getLogger("manatools.aui.web.YImageWeb")
 # Matches bare XDG icon names (no path separators, no extension required).
 _ICON_NAME_RE = re.compile(r'^[a-zA-Z0-9_\-]+$')
 
+# A file is inlined in the page as a data URI, so its bytes are carried by
+# every render and by every update pushed to every connected page (base64
+# costs a third more).  Past this size the image is dropped, as the sanitizer
+# does with inline mail images: the page stays usable instead of stalling.
+MAX_INLINE_IMAGE_BYTES = 8 * 1024 * 1024
+
 
 class YImageWeb(YWidget):
     """Image display widget."""
 
     def __init__(self, parent=None, imageFileName: str = "", fallBackName=None):
         super().__init__(parent)
-        self._image_file = imageFileName
+        self._image_file = check_image_name(imageFileName)
         self._fallback_name = fallBackName
         self._auto_scale = False
         self._zero_size = {YUIDimension.YD_HORIZ: False, YUIDimension.YD_VERT: False}
         # True when the next update must replace the element itself
         self._full_render = False
+        # (file identity, data URI) of the last inlined file
+        self._inline_cache = None
 
     def widgetClass(self):
         return "YImage"
@@ -32,29 +41,34 @@ class YImageWeb(YWidget):
         return self._image_file
 
     def setImage(self, imageFileName: str):
-        self._image_file = imageFileName
+        self._image_file = check_image_name(imageFileName)
         self._notify_update()
 
     def autoScale(self) -> bool:
         return self._auto_scale
 
     def setAutoScale(self, on: bool = True):
-        self._auto_scale = bool(on)
+        self._auto_scale = check_bool(on, "on")
         self._notify_update()
 
     def hasZeroSize(self, dim) -> bool:
+        check_dimension(dim)
         # getattr: a parent may render us before __init__ has finished.
         return bool(getattr(self, "_zero_size", {}).get(dim, False))
 
     def setZeroSize(self, dim, zeroSize: bool = True):
         """Let the image shrink to nothing in *dim* instead of imposing its
         natural size on the layout."""
+        check_dimension(dim)
+        check_bool(zeroSize, "zeroSize")
         if not hasattr(self, "_zero_size"):
             self._zero_size = {}
-        self._zero_size[dim] = bool(zeroSize)
+        self._zero_size[dim] = zeroSize
         self._notify_layout()
 
     def setStretchable(self, dim, new_stretch: bool):
+        check_dimension(dim)
+        check_bool(new_stretch, "new_stretch")
         super().setStretchable(dim, new_stretch)
         self._notify_layout()
 
@@ -107,17 +121,9 @@ class YImageWeb(YWidget):
             return filename
 
         # Filesystem path → inline as base64 data URI.
-        is_file_path = os.path.isabs(filename) or os.sep in filename
-        if is_file_path:
+        if looks_like_file_path(filename):
             if os.path.isfile(filename):
-                try:
-                    mime, _ = mimetypes.guess_type(filename)
-                    mime = mime or "image/png"
-                    with open(filename, "rb") as fh:
-                        encoded = base64.b64encode(fh.read()).decode("ascii")
-                    return f"data:{mime};base64,{encoded}"
-                except Exception:
-                    logger.warning("YImageWeb: cannot read image file: %s", filename)
+                return self._inline_file(filename)
             return ""
 
         # Bare icon name (strip extension if present, e.g. "manafirewall.png" → "manafirewall").
@@ -126,6 +132,39 @@ class YImageWeb(YWidget):
             return f"/icon/{name}"
 
         return ""
+
+    def _inline_file(self, filename: str) -> str:
+        """Return *filename* as a data URI, '' when it is too large or unreadable.
+
+        The encoded URI is cached: every render and every pushed update needs
+        it again, and re-reading plus re-encoding a few MB each time would be
+        paid once per connected page.  The cache is keyed on the file's
+        identity, so a file replaced on disk is encoded again.
+        """
+        try:
+            stat = os.stat(filename)
+        except OSError:
+            logger.warning("YImageWeb: cannot read image file: %s", filename)
+            return ""
+        if stat.st_size > MAX_INLINE_IMAGE_BYTES:
+            logger.warning("YImageWeb: image larger than %d bytes, not shown: %s",
+                           MAX_INLINE_IMAGE_BYTES, filename)
+            return ""
+        key = (filename, stat.st_size, stat.st_mtime_ns)
+        cached = getattr(self, "_inline_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        try:
+            mime, _ = mimetypes.guess_type(filename)
+            mime = mime or "image/png"
+            with open(filename, "rb") as fh:
+                encoded = base64.b64encode(fh.read()).decode("ascii")
+        except Exception:
+            logger.warning("YImageWeb: cannot read image file: %s", filename)
+            return ""
+        uri = f"data:{mime};base64,{encoded}"
+        self._inline_cache = (key, uri)
+        return uri
 
     def render_update(self) -> tuple:
         """Return (target, html, action) for partial DOM updates.
