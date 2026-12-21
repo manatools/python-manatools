@@ -19,8 +19,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 sys.path.insert(0, os.path.dirname(__file__))
 
-from _image_fixtures import Fixtures  # noqa: E402
+from _image_fixtures import Fixtures, check_rejects, write_png  # noqa: E402
 from manatools.aui.yui_common import YUIDimension  # noqa: E402
+from manatools.aui.backends.web import imageweb  # noqa: E402
 from manatools.aui.backends.web.imageweb import YImageWeb  # noqa: E402
 from manatools.aui.backends.web.vboxweb import YVBoxWeb  # noqa: E402
 
@@ -143,6 +144,36 @@ def main():
     check("no parent: the element itself is replaced", dlg.scheduled == [orphan] and action == "replace"
           and html.startswith("<div"), (dlg.scheduled, action))
     check("... once", orphan.render_update()[2] == "html")
+
+    # -- invalid input is rejected, not stored ---------------------------------
+    check_rejects(check, YImageWeb(None, fx.wide), fx)
+
+    # -- a file too large to inline is not shown -------------------------------
+    big = os.path.join(fx.dir, "big.png")
+    write_png(big, 64, 64)
+    image = YImageWeb(None, big)
+    check("large file: inlined below the cap", "<img" in image.render())
+    saved, imageweb.MAX_INLINE_IMAGE_BYTES = imageweb.MAX_INLINE_IMAGE_BYTES, 16
+    try:
+        image = YImageWeb(None, big)
+        check("large file: dropped above the cap", "<img" not in image.render(), image.render())
+    finally:
+        imageweb.MAX_INLINE_IMAGE_BYTES = saved
+
+    # -- the data URI is encoded once per file state ---------------------------
+    image = YImageWeb(None, fx.wide)
+    first = image.render()
+    encodes = []
+    real_encode = imageweb.base64.b64encode
+    imageweb.base64.b64encode = lambda data: (encodes.append(len(data)), real_encode(data))[1]
+    try:
+        again = image.render()
+        check("data URI encoded once, then cached", not encodes and again == first, encodes)
+        os.utime(fx.wide, (0, 0))           # same path, new mtime
+        image.render()
+        check("cache keyed on the file, not the path", len(encodes) == 1, encodes)
+    finally:
+        imageweb.base64.b64encode = real_encode
 
     if FAILURES:
         print(f"\n{len(FAILURES)} FAILED: {FAILURES}")

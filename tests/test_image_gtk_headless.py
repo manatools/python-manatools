@@ -32,7 +32,7 @@ import gi  # noqa: E402
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk, Gdk, Graphene  # noqa: E402
 
-from _image_fixtures import Fixtures, is_test_colour  # noqa: E402
+from _image_fixtures import Fixtures, check_rejects, is_test_colour  # noqa: E402
 from manatools.aui.yui_common import YUIDimension  # noqa: E402
 from manatools.aui.backends.gtk.imagegtk import YImageGtk  # noqa: E402
 
@@ -179,6 +179,10 @@ def main():
     late.setImage(fx.tall)
     win, pic = host(late)
     check("setImage before the widget exists", painted(win) == (10, 30), painted(win))
+
+    # -- invalid input is rejected, not stored ---------------------------------
+    image, _, _ = make(fx)
+    check_rejects(check, image, fx)
 
     for win in WINDOWS:
         win.destroy()

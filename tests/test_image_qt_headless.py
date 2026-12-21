@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6 import QtWidgets, QtCore, QtGui  # noqa: E402
 
-from _image_fixtures import Fixtures, is_test_colour  # noqa: E402
+from _image_fixtures import Fixtures, check_rejects, is_test_colour  # noqa: E402
 from manatools.aui.yui_common import YUIDimension  # noqa: E402
 from manatools.aui.backends.qt.imageqt import YImageQt  # noqa: E402
 
@@ -142,6 +142,10 @@ def main():
     check("setImage before the widget exists", late.imageFileName() == fx.tall)
     w = host(late)
     check("... is shown once created", painted(w) == (10, 30), painted(w))
+
+    # -- invalid input is rejected, not stored ---------------------------------
+    image, _ = make(fx)
+    check_rejects(check, image, fx)
 
     if FAILURES:
         print(f"\n{len(FAILURES)} FAILED: {FAILURES}")
