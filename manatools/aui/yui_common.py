@@ -120,6 +120,20 @@ def documents_dir() -> str:
     return os.path.expanduser("~")
 
 
+def looks_like_file_path(name: str) -> bool:
+    """True when *name* is meant as a filesystem path, not a theme icon name.
+
+    A bare name such as ``'manafirewall'`` is an icon name and must never be
+    probed on disk: a same-named file in the current directory would be loaded
+    instead.  Both separators are checked, so ``'icons/logo.png'`` is a path on
+    Windows too (there ``os.sep`` is ``'\\'`` and ``os.altsep`` is ``'/'``).
+    """
+    if not name:
+        return False
+    separators = [os.sep] + ([os.altsep] if os.altsep else [])
+    return os.path.isabs(name) or any(sep in name for sep in separators)
+
+
 def icon_theme_dirs():
     """Return the existing icon theme roots (directories holding hicolor/, …).
 
@@ -358,6 +372,38 @@ class YTimeoutEvent(YEvent):
 class YCancelEvent(YEvent):
     def __init__(self):
         super().__init__(YEventType.CancelEvent)
+
+def check_dimension(dim, what: str = "dim"):
+    """Return *dim* if it is a YUIDimension, raise TypeError otherwise.
+
+    Widgets keep per-dimension state in a dict or in two attributes, so an
+    unknown key would be stored and silently ignored instead of reported.
+    """
+    if not isinstance(dim, YUIDimension):
+        raise TypeError(f"{what} must be a YUIDimension, not {type(dim).__name__}")
+    return dim
+
+
+def check_bool(value, what: str = "value") -> bool:
+    """Return *value* if it is a bool, raise TypeError otherwise.
+
+    Truthy strings such as "false" are rejected rather than converted.
+    """
+    if not isinstance(value, bool):
+        raise TypeError(f"{what} must be a bool, not {type(value).__name__}")
+    return value
+
+
+def check_image_name(name, what: str = "imageFileName") -> str:
+    """Return *name* if it is a string, raise TypeError otherwise.
+
+    The empty string is valid: it clears the image.  bool is rejected even
+    though it is not a str, to give the same message for every wrong type.
+    """
+    if not isinstance(name, str):
+        raise TypeError(f"{what} must be a str, not {type(name).__name__}")
+    return name
+
 
 # Base Widget Class
 class YWidget:
