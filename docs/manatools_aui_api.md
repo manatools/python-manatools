@@ -2,7 +2,7 @@
 
 ## Overview
 
-`manatools.aui` is a backend-agnostic UI abstraction layer inspired by libyui. It supports three backends: **GTK4**, **Qt6 (PySide6)** and **NCurses**. Application code uses a single API regardless of the backend in use.
+`manatools.aui` is a backend-agnostic UI abstraction layer inspired by libyui. It supports four backends: **GTK4**, **Qt6 (PySide6)**, **NCurses**, and **Web**. Application code uses a single API regardless of the backend in use.
 
 ```python
 from manatools.aui.yui import YUI, YUI_ui
@@ -12,7 +12,7 @@ from manatools.aui.yui import YUI, YUI_ui
 
 ## 1. Backend Selection and Initialization
 
-The backend is selected at startup by reading the `MUI_BACKEND` environment variable. Accepted values are `gtk`, `qt` and `ncurses` (case-insensitive). When the variable is not set, backends are probed in this order: Qt → GTK → NCurses.
+The backend is selected at startup by reading the `MUI_BACKEND` environment variable. Accepted values are `gtk`, `qt`, `ncurses`, and `web` (case-insensitive). When the variable is not set, backends are probed in this order: Qt → GTK → NCurses. The Web backend must be selected explicitly.
 
 ```python
 import os
@@ -383,9 +383,30 @@ dialog.isTopmostDialog()             -> bool
 
 ```python
 dialog.open()                        # present the dialog (called automatically by waitForEvent)
+dialog.activate()                    -> bool  # raise/focus an open dialog
 dialog.isOpen()                      -> bool
+dialog.width()                       -> int   # current dialog width in pixels (positive)
+dialog.height()                      -> int   # current dialog height in pixels (positive)
+dialog.setSize(w: int, h: int)      # request a dialog size in pixels
 dialog.destroy(doThrow=True)         # close and remove from stack
 ```
+
+`width()` and `height()` always return positive integers that are safe to pass to
+size APIs such as `createMinSize()`. GUI backends return the current window size
+in pixels; terminal backends map the current character-grid size to pixels.
+
+`activate()` brings an open dialog to the foreground and focuses it. It returns
+`False` if the dialog is not open. Qt restores and raises the window, GTK presents
+it, NCurses makes it the current dialog and requests a redraw, and Web focuses the
+dialog in the connected browser page (subject to browser window-focus policies).
+
+`setSize(w, h)` validates that both values are positive integers and ignores
+invalid requests. On Qt and GTK it behaves like a manual window resize:
+if called before `open()` the dialog starts with that size, if called after
+`open()` it is applied to the live window. Existing minimum-size constraints
+(such as `createMinSize()`) are always respected, so the effective size never
+goes below the established minimum. NCurses and Web backends intentionally
+implement `setSize()` as a no-op.
 
 ### Event loop
 
@@ -446,6 +467,18 @@ application's own queue and want the GUI thread to look at it.
 Everything else, including posting events and touching widgets, belongs to
 the GUI thread. Application data never travels through the dialog: it stays
 in the application's queue, `wakeUp()` only says "look at it".
+
+### Default button
+
+```python
+dialog.setDefaultButton(button)      -> bool   # a YPushButton of this dialog; None clears it
+button.setDefault(True)                        # same, from the button side
+button.default()                     -> bool
+```
+
+A dialog has at most one default button: setting a new one clears the previous. Pressing Enter posts the default button's `YWidgetEvent` (reason `Activated`), also while the focus is in a single-line input (input field, password field, int field, editable combo box); the value typed so far is already readable from the field when the event arrives. Widgets that use Enter themselves keep it: a focused button is pressed instead, a multi-line edit takes the newline, tables and trees activate the row, an open menu picks its item. A disabled or hidden default button does nothing. In the web backend Enter goes to the topmost dialog, so a popup's default button wins over the one of the window behind it.
+
+Leave a destructive confirmation without a default button, so that Enter cannot trigger it by accident.
 
 ### Typical event loop pattern
 
@@ -916,6 +949,8 @@ factory.createIconButton(parent, iconName: str, fallbackTextLabel: str) -> YWidg
 
 `createIconButton` uses the icon on GUI backends; falls back to `fallbackTextLabel` on NCurses. Both support `setNotify()`, `setStretchable()` and `setFunctionKey()` from the base API.
 
+An `&` in the label marks the next character as the keyboard shortcut (`"&Save"`); write `&&` for a literal ampersand. `setDefault(True)` makes the button the dialog default, the one Enter presses (see §6, Default button).
+
 ### 8.6 Labels
 
 ```python
@@ -947,6 +982,8 @@ w.setValue(v)                       # set text / integer value
 w.label()          -> str
 w.setLabel(label: str)
 ```
+
+The label of an input widget takes the same `&` shortcut marker as a button label (`"&Port"`, `&&` for a literal ampersand): the shortcut moves the focus to the field. This holds for the other captioned widgets too (combo box, selection box, tree, log view, date and time fields, slider). A label without `&` is shown as written, underscores included.
 
 ### 8.8 CheckBox
 
@@ -1036,6 +1073,8 @@ w.deleteAllItems()
 w.selectedItem()  -> YTableItem | None
 w.selectedItems() -> list[YTableItem]
 ```
+
+With `setNotify(True)`, selecting a row posts a `YWidgetEvent` with reason `SelectionChanged`, and activating one posts `Activated`: a double click, or Return/Enter on the selected row (in NCurses, Enter on the row that is selected already; in the browser, a double click only). In single-selection mode the activated row is the selected one, so the handler can use `selectedItem()`. A double click on a checkbox cell does not activate.
 
 Tables, trees and selection boxes support right-click context menus via `setNotifyContextMenu()` (§5) and `app.openContextMenu()` (§7).
 
@@ -1588,6 +1627,8 @@ factory.createCheckBoxFrame(parent, label: str = "", checked: bool = False) -> Y
 ```
 
 `createFrame` is a single-child decorative container with a border and optional title. `createCheckBoxFrame` adds a checkbox that enables/disables its child.
+
+Inside a vertical box a frame spans the box width, whatever the width of its child; the child keeps its own alignment inside the outline.
 
 ### 8.17 ReplacePoint
 
@@ -2151,6 +2192,7 @@ def doSomethingIntoLoop(self):
 
 ```python
 dialog.running  -> bool     # True while the event loop is active
+dialog.activate() -> bool   # restore/focus the open dialog through its backend
 dialog.timeout  -> int      # waitForEvent timeout in ms (0 = infinite)
 dialog.factory  -> YWidgetFactory
 dialog.eventManager -> EventManager

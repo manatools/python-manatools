@@ -53,6 +53,8 @@ class YFrameGtk(YSingleChildContainerWidget):
                     # Gtk.Frame in GTK4 supports set_label() in some bindings, else use a child label
                     if hasattr(self._backend_widget, "set_label"):
                         self._backend_widget.set_label(self._label)
+                        if isinstance(self._backend_widget, Gtk.Frame):
+                            self._pad_title(self._backend_widget)
                     else:
                         # fallback: if we created a dedicated label child, update it
                         if getattr(self, "_label_widget", None) is not None:
@@ -172,6 +174,15 @@ class YFrameGtk(YSingleChildContainerWidget):
         # best-effort fallback
         self._attach_child_backend()
 
+    @staticmethod
+    def _pad_title(frame):
+        """Keep the title off the outline."""
+        title = frame.get_label_widget()
+        if title is not None:
+            title.set_margin_start(6)
+            title.set_margin_end(6)
+            title.set_margin_top(4)
+
     def _create_backend_widget(self):
         """
         Create a Gtk.Frame + inner box to host the single child.
@@ -181,10 +192,15 @@ class YFrameGtk(YSingleChildContainerWidget):
             # Try to create a Gtk.Frame with a label if supported
             try:
                 frame = Gtk.Frame()
+                # Themes still using the GTK3 "frame > border" selector draw
+                # nothing for a GTK4 frame: the "frame" style class is the
+                # portable way to get the outline.
+                frame.add_css_class("frame")
                 # set label if API supports it
                 if hasattr(frame, "set_label"):
                     frame.set_label(self._label)
                     self._label_widget = None
+                    self._pad_title(frame)
                 else:
                     # create a label widget and set as label using set_label_widget if supported
                     lbl = Gtk.Label(label=self._label)
@@ -195,6 +211,9 @@ class YFrameGtk(YSingleChildContainerWidget):
                 content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
                 content.set_hexpand(True)
                 content.set_vexpand(True)
+                # keep children off the outline
+                for _m in ("set_margin_start", "set_margin_end", "set_margin_top", "set_margin_bottom"):
+                    getattr(content, _m)(6)
                 # Append content inside frame. In GTK4 a Frame can have a single child.
                 try:
                     frame.set_child(content)

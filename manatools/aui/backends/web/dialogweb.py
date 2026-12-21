@@ -126,6 +126,8 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
     # Context menu requests closer than this to the last accepted one are
     # dropped: nobody right-clicks that fast, a flooding page does.
     _CONTEXT_MIN_INTERVAL = 0.05
+    _FALLBACK_WIDTH_PX = 1024
+    _FALLBACK_HEIGHT_PX = 768
 
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
         self._init_event_queue()
@@ -149,6 +151,8 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
         self._widget_registry: dict = {}  # id -> widget mapping
         self._pending_updates: dict = {}  # widget_id -> threading.Timer
         self._pending_lock = threading.Lock()
+        self._viewport_width_px = 0
+        self._viewport_height_px = 0
 
         with YDialogWeb._open_dialogs_lock:
             YDialogWeb._open_dialogs.append(self)
@@ -263,6 +267,77 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
 
     def isOpen(self) -> bool:
         return self._is_open
+
+    def activate(self) -> bool:
+        """Focus the browser page showing this open dialog."""
+        if not self._is_open:
+            return False
+        self._broadcast({
+            "type": "activate",
+            "dialog_id": self.id(),
+        })
+        return True
+
+    def _declared_min_size(self):
+        """Return the largest declared MinSize (width, height) in the dialog subtree."""
+        root = self.child()
+        if root is None:
+            return None
+
+        best_w = 0
+        best_h = 0
+        stack = [root]
+        while stack:
+            node = stack.pop()
+            try:
+                mw = int(getattr(node, "_min_width", 0) or 0)
+            except Exception:
+                mw = 0
+            try:
+                mh = int(getattr(node, "_min_height", 0) or 0)
+            except Exception:
+                mh = 0
+
+            if mw > 0 and mh > 0:
+                best_w = max(best_w, mw)
+                best_h = max(best_h, mh)
+
+            try:
+                if node.hasChildren():
+                    for ch in node.childrenBegin():
+                        stack.append(ch)
+            except Exception:
+                continue
+
+        if best_w > 0 and best_h > 0:
+            return (best_w, best_h)
+        return None
+
+    def width(self):
+        """Return the current dialog width in pixels as a positive int."""
+        viewport_width = self._coerce_int(self._viewport_width_px, 1, 1000000)
+        if viewport_width is not None:
+            return viewport_width
+
+        declared = self._declared_min_size()
+        if declared:
+            return max(1, int(declared[0]))
+        return self._FALLBACK_WIDTH_PX
+
+    def height(self):
+        """Return the current dialog height in pixels as a positive int."""
+        viewport_height = self._coerce_int(self._viewport_height_px, 1, 1000000)
+        if viewport_height is not None:
+            return viewport_height
+
+        declared = self._declared_min_size()
+        if declared:
+            return max(1, int(declared[1]))
+        return self._FALLBACK_HEIGHT_PX
+
+    def setSize(self, w, h):
+        """No-op on web backend: browser windows cannot be resized from the server."""
+        pass
 
     def waitForEvent(self, timeout_millisec: int = 0) -> YEvent:
         """
@@ -428,8 +503,10 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
 
     def setDefaultButton(self, button) -> bool:
         """Set the default button for this dialog."""
+        previous = getattr(self, '_default_button', None)
         if button is None:
             self._default_button = None
+            self._mark_default(previous, False)
             return True
 
         try:
@@ -440,7 +517,22 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
             return False
 
         self._default_button = button
+        if previous is not button:
+            self._mark_default(previous, False)
+        self._mark_default(button, True)
         return True
+
+    @staticmethod
+    def _mark_default(button, state: bool):
+        """Keep the button's own flag (what the browser binds Enter to) in
+        step with the dialog's default button."""
+        if button is None or bool(getattr(button, '_is_default', False)) == state:
+            return
+        button._is_default = state
+        try:
+            button._notify_update()
+        except Exception:
+            logger.debug("default button update failed", exc_info=True)
 
     def _post_event(self, event: YEvent):
         """Post an event to the dialog's event queue (any thread)."""
@@ -514,6 +606,8 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
         elif msg_type == "ready":
             self._handle_browser_ready(self._context_token(data.get("ctx_token")),
                                        self._deferred_ids(data.get("deferred")), reply)
+        elif msg_type == "viewport":
+            self._handle_viewport_event(data)
         elif msg_type == "close":
             self._post_event(YCancelEvent())
         elif msg_type == "key":
@@ -547,6 +641,10 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
                 return
             if "gauge" in event_data and hasattr(widget, "_handle_gauge_click"):
                 widget._handle_gauge_click(event_data["gauge"])
+                return
+            # Table row double click: same contract as the chart clicks.
+            if "activatedIndex" in event_data and hasattr(widget, "_handle_row_activated"):
+                widget._handle_row_activated(event_data["activatedIndex"])
                 return
 
         reason_map = {
@@ -633,6 +731,18 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
         else:
             event = YWidgetEvent(widget, reason)
         self._post_event(event)
+
+    def _handle_viewport_event(self, data: dict):
+        """Store browser viewport size for width()/height() accessors."""
+        event_data = data.get("data", {})
+        if not isinstance(event_data, dict):
+            return
+        width = self._coerce_int(event_data.get("width"), 1, 1000000)
+        height = self._coerce_int(event_data.get("height"), 1, 1000000)
+        if width is not None:
+            self._viewport_width_px = width
+        if height is not None:
+            self._viewport_height_px = height
 
     # ------------------------------------------------------------------
     # Context menus

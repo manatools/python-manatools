@@ -120,6 +120,7 @@ class YHtmlViewGtk(YHtmlViewBase):
 
     def _create_label_view(self):
         sw = Gtk.ScrolledWindow()
+        sw.set_has_frame(True)
         sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         try:
             sw.set_min_content_height(_MIN_HEIGHT)
@@ -136,6 +137,8 @@ class YHtmlViewGtk(YHtmlViewBase):
         lbl.set_valign(Gtk.Align.START)
         lbl.set_halign(Gtk.Align.FILL)
         lbl.connect("activate-link", self._on_label_link)
+        for _m in ("set_margin_start", "set_margin_end", "set_margin_top", "set_margin_bottom"):
+            getattr(lbl, _m)(4)
         sw.set_child(lbl)
         self._content_widget = lbl
         return sw

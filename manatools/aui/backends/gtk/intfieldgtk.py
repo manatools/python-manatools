@@ -14,6 +14,7 @@ import gi
 gi.require_version('Gtk', '4.0')
 from gi.repository import Gtk, GLib
 from ...yui_common import *
+from .commongtk import _set_mnemonic_label
 
 
 class YIntFieldGtk(YWidget):
@@ -96,7 +97,8 @@ class YIntFieldGtk(YWidget):
             # vertical layout: label above spin so they're attached
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             if self._label:
-                lbl = Gtk.Label(label=self._label)
+                lbl = Gtk.Label()
+                _set_mnemonic_label(lbl, self._label)
                 try:
                     lbl.set_halign(Gtk.Align.START)
                 except Exception:
@@ -125,6 +127,8 @@ class YIntFieldGtk(YWidget):
                 pass
             # Attach spin below the label and let _apply_size_policy control expansion
             box.append(spin)
+            if self._label:
+                lbl.set_mnemonic_widget(spin)
 
             self._backend_widget = box
             self._spin = spin

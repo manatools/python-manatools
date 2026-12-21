@@ -369,6 +369,45 @@ class _CheckBoxColumnDelegate(QtWidgets.QStyledItemDelegate):
         return bool(model.setData(index, new_state, QtCore.Qt.CheckStateRole))
 
 
+class _ActivateKeyFilter(QtCore.QObject):
+    """Return/Enter on the current row of a table view activates it."""
+
+    def __init__(self, owner, view):
+        super().__init__(view)
+        self._owner = owner
+        self._view = view
+
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.Type.KeyPress and event.key() in (
+                QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter):
+            index = self._view.currentIndex()
+            sel = self._view.selectionModel()
+            if index.isValid() and sel is not None and sel.isRowSelected(
+                    index.row(), index.parent()):
+                # column 0 unless it holds a checkbox: the key is about the row
+                self._owner._on_row_activated(index.siblingAtColumn(
+                    next((c for c in range(self._view.model().columnCount())
+                          if not self._owner._header_is_checkbox(c)), 0)))
+                return True
+        return False
+
+
+class _ProportionalTableView(QtWidgets.QTableView):
+    """QTableView that asks its owner to rebalance column widths on size changes."""
+
+    def __init__(self, owner):
+        super().__init__()
+        self._owner = owner
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QtCore.QTimer.singleShot(0, self._owner._apply_proportional_column_widths)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._owner._apply_proportional_column_widths()
+
+
 class YTableQt(YSelectionWidget):
     """
     Qt backend for YTable.
@@ -410,6 +449,8 @@ class YTableQt(YSelectionWidget):
         self._suppress_selection_handler = False
         self._logger = logging.getLogger(f"manatools.aui.qt.{self.__class__.__name__}")
         self._changed_item = None
+        self._column_proportions = []
+        self._applying_column_resize = False
 
         super().__init__(parent)  # may trigger _create_backend_widget via addChild
 
@@ -437,13 +478,15 @@ class YTableQt(YSelectionWidget):
         Checkbox clicks call model.setData(CheckStateRole) directly.
         """
         model = _YTableModel(self)
-        view = QtWidgets.QTableView()
+        view = _ProportionalTableView(self)
         view.setModel(model)
 
         view.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
         mode = (QtWidgets.QAbstractItemView.MultiSelection
                 if self._multi else QtWidgets.QAbstractItemView.SingleSelection)
         view.setSelectionMode(mode)
+        view.setWordWrap(False)
+        view.setTextElideMode(QtCore.Qt.TextElideMode.ElideRight)
 
         # NoEditTriggers prevents text-editor popups; checkbox clicks still call
         # model.setData(CheckStateRole) because that path bypasses the editor system.
@@ -457,9 +500,12 @@ class YTableQt(YSelectionWidget):
         except Exception:
             pass
         try:
-            view.horizontalHeader().setStretchLastSection(True)
-        except Exception:
-            pass
+            header = view.horizontalHeader()
+            header.setSectionResizeMode(QtWidgets.QHeaderView.Interactive)
+            header.setStretchLastSection(False)
+            header.sectionResized.connect(self._on_header_section_resized)
+        except Exception as exc:
+            self._logger.debug("_create_backend_widget: header setup failed: %s", exc)
 
         # Install per-column delegate on every checkbox column.
         # This handles both alignment (paint) and toggle (editorEvent).
@@ -484,6 +530,16 @@ class YTableQt(YSelectionWidget):
             self._logger.debug("_create_backend_widget: selectionChanged connect failed: %s", exc)
         _install_context_menu_filter(self, view)
 
+        # A double click, or Return/Enter on the current row, activates it.
+        # Not QAbstractItemView.activated: with the single-click style hint
+        # it also fires on a plain click.
+        try:
+            view.doubleClicked.connect(self._on_row_activated)
+            self._activate_filter = _ActivateKeyFilter(self, view)
+            view.installEventFilter(self._activate_filter)
+        except Exception as exc:
+            self._logger.debug("_create_backend_widget: activation setup failed: %s", exc)
+
         # Apply initial state.
         try:
             view.setEnabled(bool(getattr(self, "_enabled", True)))
@@ -506,6 +562,86 @@ class YTableQt(YSelectionWidget):
             self.rebuildTable()
         except Exception:
             self._logger.exception("rebuildTable failed during _create_backend_widget")
+
+    def _visible_columns(self):
+        """Return currently visible model columns in display order."""
+        if self._view is None or self._model is None:
+            return []
+        header = self._view.horizontalHeader()
+        return [
+            col for col in range(self._model.columnCount())
+            if not header.isSectionHidden(col)
+        ]
+
+    def _refresh_column_proportions(self):
+        """
+        Capture current column proportions from visible sections.
+
+        Called after user resizes a section to keep manual changes as the new
+        baseline for future automatic resizes.
+        """
+        if self._view is None:
+            return
+        visible = self._visible_columns()
+        if not visible:
+            self._column_proportions = []
+            return
+        widths = [max(1, int(self._view.columnWidth(col))) for col in visible]
+        total = sum(widths)
+        if total <= 0:
+            self._column_proportions = [1.0 / float(len(visible))] * len(visible)
+            return
+        self._column_proportions = [float(w) / float(total) for w in widths]
+
+    def _apply_proportional_column_widths(self):
+        """Resize visible columns to fill the viewport using saved proportions."""
+        if self._view is None or self._model is None:
+            return
+        visible = self._visible_columns()
+        if not visible:
+            return
+        viewport_width = int(self._view.viewport().width())
+        if viewport_width <= 0:
+            return
+        count = len(visible)
+        if len(self._column_proportions) != count:
+            self._refresh_column_proportions()
+        if len(self._column_proportions) != count:
+            self._column_proportions = [1.0 / float(count)] * count
+
+        header = self._view.horizontalHeader()
+        minimum = max(1, int(header.minimumSectionSize()))
+        min_target = minimum if viewport_width >= (minimum * count) else 1
+
+        widths = []
+        remaining = viewport_width
+        for idx, ratio in enumerate(self._column_proportions):
+            if idx == count - 1:
+                w = max(min_target, remaining)
+            else:
+                w = max(min_target, int(round(ratio * viewport_width)))
+                max_for_section = remaining - min_target * (count - idx - 1)
+                w = max(min_target, min(w, max_for_section))
+                remaining -= w
+            widths.append(w)
+
+        delta = viewport_width - sum(widths)
+        widths[-1] = max(min_target, widths[-1] + delta)
+        if widths[-1] <= 0:
+            widths[-1] = 1
+
+        self._applying_column_resize = True
+        try:
+            for col, width in zip(visible, widths):
+                header.resizeSection(col, int(width))
+        finally:
+            self._applying_column_resize = False
+
+    def _on_header_section_resized(self, _logical_index, _old_size, _new_size):
+        """Track user-driven section resizes as new proportions."""
+        if self._applying_column_resize:
+            return
+        self._refresh_column_proportions()
 
     # ------------------------------------------------------------------
     # Model / view synchronisation
@@ -542,6 +678,8 @@ class YTableQt(YSelectionWidget):
             self._suppress_selection_handler = False
 
         self._apply_selection_from_model()
+        self._refresh_column_proportions()
+        self._apply_proportional_column_widths()
 
     def _apply_selection_from_model(self):
         """
@@ -633,6 +771,20 @@ class YTableQt(YSelectionWidget):
                 pass
         except Exception as exc:
             self._logger.debug("_on_selection_changed: %s", exc)
+
+    def _on_row_activated(self, index):
+        """Post Activated for the row at *index* (double click or Enter)."""
+        try:
+            if index is None or not index.isValid() or not self.notify():
+                return
+            # a double click on a checkbox cell toggles it, it is not an activation
+            if self._header_is_checkbox(index.column()):
+                return
+            dlg = self.findDialog()
+            if dlg is not None:
+                dlg._post_event(YWidgetEvent(self, YEventReason.Activated))
+        except Exception as exc:
+            self._logger.debug("_on_row_activated: %s", exc)
 
     # ------------------------------------------------------------------
     # Public API
@@ -729,6 +881,7 @@ class YTableQt(YSelectionWidget):
             except Exception as exc:
                 self._logger.debug("addItems: beginInsertRows failed: %s", exc)
         self._apply_selection_from_model()
+        self._apply_proportional_column_widths()
 
     def selectItem(self, item, selected=True):
         """Select or deselect *item* in both model and view."""
@@ -811,6 +964,7 @@ class YTableQt(YSelectionWidget):
                 self._logger.debug("deleteAllItems: model reset failed: %s", exc)
             finally:
                 self._suppress_selection_handler = False
+        self._column_proportions = []
 
     def changedItem(self):
         """Return the most recently changed item (last checkbox toggle)."""

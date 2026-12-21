@@ -201,10 +201,10 @@ class YTableGtk(YSelectionWidget):
         }
         """
         try:
-            try:
-                css_provider.load_from_data(css, -1)
-            except TypeError:
-                css_provider.load_from_data(css.encode())
+            if hasattr(css_provider, "load_from_string"):
+                css_provider.load_from_string(css)
+            else:
+                css_provider.load_from_data(css.encode("utf-8"))
             display = Gdk.Display.get_default()
             if display:
                 Gtk.StyleContext.add_provider_for_display(
@@ -213,7 +213,7 @@ class YTableGtk(YSelectionWidget):
                 )
                 YTableGtk._css_provider_installed = True
         except Exception as exc:
-            self._logger.debug("CSS setup failed: %s", exc)
+            self._logger.exception("CSS setup failed: %s", exc)
 
     # ------------------------------------------------------------------
     # Widget creation
@@ -256,9 +256,9 @@ class YTableGtk(YSelectionWidget):
         self._column_view.set_hexpand(True)
         self._column_view.set_vexpand(True)
         try:
-            self._column_view.get_style_context().add_class("y-table")
-        except Exception:
-            pass
+            self._column_view.add_css_class("y-table")
+        except Exception as exc:
+            self._logger.exception("Failed to add CSS class to column view: %s", exc)
 
         # Wire the ColumnView's built-in sorter to SortListModel so that
         # clicking a header automatically sorts the model.
@@ -277,6 +277,11 @@ class YTableGtk(YSelectionWidget):
             )
         except Exception as exc:
             self._logger.debug("selection-changed connect failed: %s", exc)
+        # Double click, or Return/Enter on the focused row.
+        try:
+            self._column_view.connect("activate", self._on_row_activated)
+        except Exception as exc:
+            self._logger.debug("activate connect failed: %s", exc)
         _install_context_menu_triggers(
             self, self._column_view,
             lambda x, y: self._context_row_for(self._column_view.pick(x, y, Gtk.PickFlags.DEFAULT)),
@@ -285,6 +290,7 @@ class YTableGtk(YSelectionWidget):
 
         # ScrolledWindow wrapper.
         sw = Gtk.ScrolledWindow()
+        sw.set_has_frame(True)
         sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
         try:
             sw.set_propagate_natural_height(True)
@@ -564,6 +570,27 @@ class YTableGtk(YSelectionWidget):
             list_item.set_child(None)
         except Exception:
             pass
+
+    # ------------------------------------------------------------------
+    # Activation signal
+    # ------------------------------------------------------------------
+
+    def _on_row_activated(self, _view, position: int):
+        """Slot for ColumnView::activate: post Activated for that row."""
+        try:
+            row_obj = self._sort_model.get_item(position)
+            if row_obj is None:
+                return
+            # Enter can activate a focused row that is not selected yet:
+            # select it first, so the handler can rely on selectedItem().
+            if not self._multi and row_obj.item not in self._selected_items:
+                self._selection_model.select_item(position, True)
+            if self.notify():
+                dlg = self.findDialog()
+                if dlg is not None:
+                    dlg._post_event(YWidgetEvent(self, YEventReason.Activated))
+        except Exception as exc:
+            self._logger.debug("_on_row_activated: %s", exc)
 
     # ------------------------------------------------------------------
     # Selection signal

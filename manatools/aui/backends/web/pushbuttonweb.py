@@ -35,14 +35,17 @@ class YPushButtonWeb(YWidget):
     
     def setDefault(self, default: bool = True):
         """Mark this button as the dialog default."""
-        self._is_default = bool(default)
-        # Notify dialog
+        default = bool(default)
         dialog = self.findDialog()
         if dialog and hasattr(dialog, 'setDefaultButton'):
             if default:
+                # the dialog marks this button and unmarks the previous one
                 dialog.setDefaultButton(self)
-            else:
+                return
+            if getattr(dialog, '_default_button', None) is self:
                 dialog.setDefaultButton(None)
+                return
+        self._is_default = default
         self._notify_update()
     
     def default(self) -> bool:

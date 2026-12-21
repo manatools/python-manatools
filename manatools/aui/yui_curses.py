@@ -61,9 +61,29 @@ class YUICurses:
             self._cleanup_curses()
             raise
     
+    def _resume_curses(self):
+        """Put the terminal back in curses mode after shutdown().
+
+        Destroying the last open dialog shuts curses down (cooked mode,
+        echo, endwin). An application that then opens another dialog needs
+        cbreak/noecho again, or keys reach it only line by line and function
+        keys never do.
+        """
+        if not getattr(self, "_suspended", False) or not self._stdscr:
+            return
+        try:
+            curses.noecho()
+            curses.cbreak()
+            self._stdscr.keypad(True)
+            self._stdscr.refresh()      # leaves the endwin() state
+            self._suspended = False
+        except curses.error:
+            pass
+
     def _cleanup_curses(self):
         try:
             if self._stdscr:
+                self._suspended = True
                 curses.nocbreak()
                 self._stdscr.keypad(False)
                 curses.echo()
@@ -252,6 +272,14 @@ class YApplicationCurses:
     def setApplicationTitle(self, title):
         """Set the application title."""
         self._application_title = title
+        if sys.platform == 'win32':
+            # The legacy Windows console prints OSC sequences verbatim
+            try:
+                import ctypes
+                ctypes.windll.kernel32.SetConsoleTitleW(str(title))
+            except Exception:
+                pass
+            return
         # Update terminal/window title for xterm-like terminals when stdout is a TTY
         escape_sequences = [
             f"\033]0;{title}\007",   # Standard

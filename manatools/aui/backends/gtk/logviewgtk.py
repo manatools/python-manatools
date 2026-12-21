@@ -12,6 +12,7 @@ Author:  Angelo Naselli <anaselli@linux.it>
 import logging
 from gi.repository import Gtk, GLib
 from ...yui_common import *
+from .commongtk import _set_mnemonic_label
 
 
 class YLogViewGtk(YWidget):
@@ -74,7 +75,7 @@ class YLogViewGtk(YWidget):
         self._label = label or ""
         try:
             if getattr(self, "_label_widget", None) is not None:
-                self._label_widget.set_text(self._label)
+                _set_mnemonic_label(self._label_widget, self._label)
         except Exception:
             self._logger.exception("setLabel failed")
 
@@ -228,11 +229,13 @@ class YLogViewGtk(YWidget):
     def _create_backend_widget(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         if self._label:
-            lbl = Gtk.Label(label=self._label)
+            lbl = Gtk.Label()
+            _set_mnemonic_label(lbl, self._label)
             lbl.set_xalign(0.0)
             self._label_widget = lbl
             box.append(lbl)
         sw = Gtk.ScrolledWindow()
+        sw.set_has_frame(True)
         # Respect base stretchable properties
         try:
             horiz = bool(self.stretchable(YUIDimension.YD_HORIZ))
@@ -243,6 +246,9 @@ class YLogViewGtk(YWidget):
             pass
         tv = Gtk.TextView()
         try:
+            # keep the text off the outline
+            for _m in ("set_left_margin", "set_right_margin", "set_top_margin", "set_bottom_margin"):
+                getattr(tv, _m)(4)
             tv.set_editable(False)
             tv.set_wrap_mode(Gtk.WrapMode.NONE)
             tv.set_monospace(True)

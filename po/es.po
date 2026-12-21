@@ -5,8 +5,8 @@
 #
 # Translators:
 # Miguel, 2020
-# Jose Manuel López <joselp@e.email>, 2026
 # José Alberto Valle Cid <j.alberto.vc@gmail.com>, 2026
+# Jose Manuel López <joselp@e.email>, 2026
 #
 #, fuzzy
 msgid ""
@@ -15,7 +15,7 @@ msgstr ""
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-28 13:03+0100\n"
 "PO-Revision-Date: 2020-09-06 07:17+0000\n"
-"Last-Translator: José Alberto Valle Cid <j.alberto.vc@gmail.com>, 2026\n"
+"Last-Translator: Jose Manuel López <joselp@e.email>, 2026\n"
 "Language-Team: Spanish (https://app.transifex.com/MageiaLinux/teams/9361/"
 "es/)\n"
 "Language: es\n"
@@ -27,30 +27,30 @@ msgstr ""
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "Arrows=Move ENTER=Activate"
-msgstr ""
+msgstr "Flechas=Moverse INTRO=Activar"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "↑↓←→=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓←→=Mover INTRO=Activar"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:98
 msgid "Up/Down=Move ENTER=Activate"
-msgstr ""
+msgstr "Arriba/Abajo=Mover Intro=Activar"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:99
 msgid "↑↓=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓=Moverse INTRO=Activar"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:184
 #: manatools/aui/backends/curses/chartpiecurses.py:146
 msgid "No data"
-msgstr ""
+msgstr "No hay datos"
 
 #: manatools/aui/backends/curses/chartgaugecurses.py:116
 msgid "ENTER=Activate"
-msgstr ""
+msgstr "INTRO=Activar"
 
 #: manatools/aui/backends/curses/checkboxcurses.py:144
 #: manatools/aui/backends/curses/checkboxframecurses.py:253
@@ -100,11 +100,11 @@ msgstr "F10=Salir"
 
 #: manatools/aui/backends/curses/dialogcurses.py:344
 msgid "F1=Help"
-msgstr ""
+msgstr "F1=Ayuda"
 
 #: manatools/aui/backends/curses/dialogcurses.py:350
 msgid "F2=Menu"
-msgstr ""
+msgstr "F2=Menú"
 
 #: manatools/aui/backends/curses/dialogcurses.py:365
 msgid "Focus"
@@ -229,18 +229,3 @@ msgstr "Diálogo de ayuda"
 #: manatools/ui/helpdialog.py:90
 msgid "Quit"
 msgstr "Salir"
-
-#~ msgid "directory containing localization strings (developer only)"
-#~ msgstr "Directorio que contiene traducciones (sólo desarrollador)"
-
-#~ msgid "show application version and exit"
-#~ msgstr "Mostrar la versión de la aplicación y salir"
-
-#~ msgid "start using Gtk backend"
-#~ msgstr "Usando interfaz Gtk"
-
-#~ msgid "start using Qt backend"
-#~ msgstr "Usando interfaz Qt"
-
-#~ msgid "start using ncurses backend"
-#~ msgstr "Usando interfaz ncurses"

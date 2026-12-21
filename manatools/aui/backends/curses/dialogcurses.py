@@ -30,10 +30,20 @@ if not logging.getLogger().handlers:
     _mod_logger.addHandler(_h)
     _mod_logger.setLevel(logging.INFO)
 
+# Enter arrives as '\r' or KEY_ENTER on some terminals and as PADENTER from
+# the numeric keypad under PDCurses (windows-curses); widgets only handle '\n'.
+_ENTER_KEYS = {ord('\r'), curses.KEY_ENTER}
+if hasattr(curses, 'PADENTER'):
+    _ENTER_KEYS.add(curses.PADENTER)
+
 class YDialogCurses(YDialogEventQueue, YSingleChildContainerWidget):
     """Ncurses dialog container with focus, help, and default button support."""
     _open_dialogs = []
     _current_dialog = None
+    _CELL_WIDTH_PX = 8
+    _CELL_HEIGHT_PX = 16
+    _FALLBACK_COLS = 80
+    _FALLBACK_ROWS = 24
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
         self._init_event_queue()
@@ -105,6 +115,13 @@ class YDialogCurses(YDialogEventQueue, YSingleChildContainerWidget):
         return ok
 
     def open(self):
+        # The last dialog destroyed shut curses down: bring it back first.
+        try:
+            ui = yui_mod.YUI.ui()
+            if hasattr(ui, "_resume_curses"):
+                ui._resume_curses()
+        except Exception:
+            self._logger.debug("curses resume failed", exc_info=True)
         if not self._window:
             self._create_backend_widget()
         
@@ -125,6 +142,91 @@ class YDialogCurses(YDialogEventQueue, YSingleChildContainerWidget):
     
     def isOpen(self):
         return self._is_open
+
+    def activate(self) -> bool:
+        """Make this open dialog current and request a redraw."""
+        if not self._is_open:
+            return False
+
+        current_dialog = YDialogCurses._current_dialog
+        if current_dialog is not None and current_dialog is not self:
+            focused_widget = getattr(current_dialog, "_focused_widget", None)
+            if focused_widget is not None:
+                focused_widget._focused = False
+
+        if self in YDialogCurses._open_dialogs:
+            YDialogCurses._open_dialogs.remove(self)
+            YDialogCurses._open_dialogs.append(self)
+        YDialogCurses._current_dialog = self
+
+        if self._focused_widget is None:
+            focusable = self._find_focusable_widgets()
+            if focusable:
+                self._focused_widget = (
+                    self._default_button
+                    if self._default_button in focusable
+                    else focusable[0]
+                )
+        if self._focused_widget is not None:
+            self._focused_widget._focused = True
+        self._needs_redraw = True
+        return True
+
+    @classmethod
+    def _cells_to_width_px(cls, cols):
+        try:
+            cols = int(cols)
+        except Exception:
+            cols = cls._FALLBACK_COLS
+        if cols <= 0:
+            cols = cls._FALLBACK_COLS
+        return max(1, cols * cls._CELL_WIDTH_PX)
+
+    @classmethod
+    def _cells_to_height_px(cls, rows):
+        try:
+            rows = int(rows)
+        except Exception:
+            rows = cls._FALLBACK_ROWS
+        if rows <= 0:
+            rows = cls._FALLBACK_ROWS
+        return max(1, rows * cls._CELL_HEIGHT_PX)
+
+    def _terminal_cells(self):
+        """Return terminal size as (rows, cols), with safe defaults."""
+        try:
+            if getattr(self, "_backend_widget", None) is not None:
+                rows, cols = self._backend_widget.getmaxyx()
+                if rows > 0 and cols > 0:
+                    return rows, cols
+        except Exception:
+            pass
+
+        try:
+            ui = yui_mod.YUI.ui()
+            stdscr = getattr(ui, "_stdscr", None)
+            if stdscr is not None:
+                rows, cols = stdscr.getmaxyx()
+                if rows > 0 and cols > 0:
+                    return rows, cols
+        except Exception:
+            pass
+
+        return self._FALLBACK_ROWS, self._FALLBACK_COLS
+
+    def width(self):
+        """Return the dialog width in pixels (terminal grid mapped with 1 cell = 8 px)."""
+        _rows, cols = self._terminal_cells()
+        return self._cells_to_width_px(cols)
+
+    def height(self):
+        """Return the dialog height in pixels (terminal grid mapped with 1 row = 16 px)."""
+        rows, _cols = self._terminal_cells()
+        return self._cells_to_height_px(rows)
+
+    def setSize(self, w, h):
+        """No-op on ncurses: terminal-driven dialogs cannot be resized programmatically."""
+        pass
 
     def mark_dirty(self):
         """Signal that the dialog visual state has changed and needs a redraw.
@@ -717,6 +819,9 @@ class YDialogCurses(YDialogEventQueue, YSingleChildContainerWidget):
                         break
                     time.sleep(0.01)
                     continue
+
+                if key in _ENTER_KEYS:
+                    key = ord('\n')
                 
                 #any key received, clear help overlay if active
                 self._help_overlay_text = None
@@ -747,6 +852,13 @@ class YDialogCurses(YDialogEventQueue, YSingleChildContainerWidget):
                     self._post_event(YCancelEvent())
                     break
                 elif key == curses.KEY_RESIZE:
+                    # PDCurses (Windows) only picks up the new console size
+                    # after resize_term(0, 0)
+                    if sys.platform == 'win32':
+                        try:
+                            curses.resize_term(0, 0)
+                        except Exception:
+                            pass
                     # Debounce resize; do not redraw immediately to avoid flicker
                     try:
                         new_h, new_w = ui._stdscr.getmaxyx()

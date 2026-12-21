@@ -112,7 +112,9 @@ class HelpInfo(helpdata.HelpInfoBase):
 if __name__ == '__main__':  
   info = HelpInfo()
   td = helpdialog.HelpDialog(info)  
-  td.run()
+  logger.debug("Dialog size at startup: %d x %d" % (td.width(), td.height()))
+  td.run()  
+  logger.debug("Dialog size at exit: %d x %d" % (td.width(), td.height()))
 
   
   

@@ -45,6 +45,8 @@
         connectWebSocket();
         attachEventListeners();
         initContextMenuListeners();
+        window.addEventListener('resize', reportViewportSize);
+        reportViewportSize();
         const reloadBtn = document.getElementById('mana-reload-btn');
         if (reloadBtn) reloadBtn.addEventListener('click', function () { window.location.reload(); });
     }
@@ -73,6 +75,7 @@
                     .map(function (tr) { const t = tr.closest('.mana-ytable'); return t ? getWidgetId(t) : ''; })
                     .filter(Boolean);
                 sendEvent({ type: 'ready', ctx_token: ctxToken, deferred: deferred });
+                reportViewportSize();
             };
 
             ws.onmessage = function (event) {
@@ -129,6 +132,26 @@
         }
     }
 
+    function reportViewportSize() {
+        const width = Math.max(
+            1,
+            window.innerWidth || 0,
+            document.documentElement ? (document.documentElement.clientWidth || 0) : 0
+        );
+        const height = Math.max(
+            1,
+            window.innerHeight || 0,
+            document.documentElement ? (document.documentElement.clientHeight || 0) : 0
+        );
+        sendEvent({
+            type: 'viewport',
+            data: {
+                width: width,
+                height: height,
+            }
+        });
+    }
+
     // ============================================
     // Server → client messages
     // ============================================
@@ -149,6 +172,9 @@
                 if (ctxMenu) closeContextMenu(true);
                 hideIdle();
                 showModal(message.dialog_id, message.html, message.element_id);
+                break;
+            case 'activate':
+                activateDialog(message.dialog_id);
                 break;
             case 'hide_modal':
                 if (ctxMenu && message.dialog_id && ctxMenu.dialogId === message.dialog_id) {
@@ -263,6 +289,27 @@
         if (modal) modal.remove();
     }
 
+    function activateDialog(dialogId) {
+        const target = findModal(dialogId) || document.getElementById('mana-app');
+        if (!target) return;
+
+        try {
+            window.focus();
+        } catch (_error) {
+            // Browser focus may be restricted by the host environment.
+        }
+
+        const focusable = target.querySelector(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+            'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        const focusTarget = focusable || target;
+        if (focusTarget === target && !target.hasAttribute('tabindex')) {
+            target.tabIndex = -1;
+        }
+        focusTarget.focus({ preventScroll: true });
+    }
+
     function applyUpdates(updates) {
         if (!Array.isArray(updates)) return;
 
@@ -375,6 +422,7 @@
         on('.mana-yslider', 'change', handleSliderChange);
 
         on('.mana-ytable .mana-table-inner tbody tr', 'click', handleTableRowClick);
+        on('.mana-ytable .mana-table-inner tbody tr', 'dblclick', handleTableRowDblClick);
         on('.mana-ytable .mana-table-inner tbody td input[type="checkbox"]', 'change', handleTableCellCheckboxChange);
         on('.mana-yrichtext a', 'click', handleRichTextLinkClick);
 
@@ -482,6 +530,16 @@
         const rowIndex = Array.from(row.parentElement.children).indexOf(row);
         row.classList.toggle('selected');
         sendEvent({ type: 'event', widget_id: getWidgetId(tableEl), reason: 'SelectionChanged', data: { selectedIndex: rowIndex } });
+    }
+
+    function handleTableRowDblClick(event) {
+        // Two clicks on a checkbox cell are two toggles, not an activation.
+        if (event.target.matches('input[type="checkbox"]')) return;
+        const row = event.currentTarget;
+        const tableEl = row.closest('.mana-ytable');
+        if (!tableEl || row.classList.contains('mana-table-loading')) return;
+        const rowIndex = Array.from(row.parentElement.children).indexOf(row);
+        sendEvent({ type: 'event', widget_id: getWidgetId(tableEl), reason: 'Activated', data: { activatedIndex: rowIndex } });
     }
 
     function handleTableCellCheckboxChange(event) {
@@ -653,6 +711,37 @@
         }
     }
 
+    // Enter presses the default button of the topmost dialog. Widgets that
+    // use Enter themselves keep it: a focused button or link is clicked by
+    // the browser, a textarea takes the newline, a select opens, tables and
+    // trees activate the row.
+    const ENTER_OWNERS = 'button, a[href], textarea, select, summary, '
+        + '[contenteditable], [role="button"], [role="menuitem"], '
+        + '.mana-ytable, .mana-ytree, .mana-ymenubar';
+
+    function activateDefaultButton(event) {
+        const overlays = document.querySelectorAll('.mana-popup-overlay');
+        const scope = overlays.length ? overlays[overlays.length - 1]
+            : (document.getElementById('mana-app') || document);
+        const defaultBtn = scope.querySelector('.mana-ypushbutton.mana-default');
+        if (!defaultBtn || defaultBtn.disabled) return;
+
+        const active = document.activeElement;
+        const inScope = active && scope.contains(active);
+        if (inScope && active.closest(ENTER_OWNERS)) return;
+
+        event.preventDefault();
+        if (inScope && active.tagName === 'INPUT') {
+            // Commit the field first: its value travels on "change", which
+            // would otherwise reach the server after the button event.
+            active.blur();
+            defaultBtn.click();
+            if (active.isConnected) active.focus();
+        } else {
+            defaultBtn.click();
+        }
+    }
+
     function handleKeyDown(event) {
         if (event.altKey && event.key.length === 1) {
             const widget = document.querySelector(`[data-shortcut="${event.key.toLowerCase()}"]`);
@@ -662,12 +751,9 @@
             }
         }
 
-        if (event.key === 'Enter') {
-            const defaultBtn = document.querySelector('.mana-ypushbutton.mana-default');
-            const active = document.activeElement;
-            if (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA') {
-                if (defaultBtn && !defaultBtn.disabled) defaultBtn.click();
-            }
+        if (event.key === 'Enter' && !event.defaultPrevented && !event.isComposing
+                && !event.altKey && !event.ctrlKey && !event.metaKey) {
+            activateDefaultButton(event);
         }
 
         if (event.key === 'Escape') {

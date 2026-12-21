@@ -161,7 +161,10 @@ class YVBoxGtk(YWidget):
                 except Exception:
                     pass
                 try:
-                    widget.set_halign(Gtk.Align.FILL if horiz_stretch else Gtk.Align.START)
+                    # A frame outlines a group: it spans the box like the
+                    # other backends do, its content keeps its own alignment.
+                    fill = horiz_stretch or child.widgetClass() in ("YFrame", "YCheckBoxFrame")
+                    widget.set_halign(Gtk.Align.FILL if fill else Gtk.Align.START)
                 except Exception:
                     pass
                 self._logger.debug(

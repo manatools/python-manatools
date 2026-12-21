@@ -129,8 +129,13 @@ class YCheckBoxFrameGtk(YSingleChildContainerWidget):
             # Try Gtk.Frame and place a checkbutton as label widget (theme-aware)
             try:
                 frame = Gtk.Frame()
+                # "frame" style class: outline also on themes that only
+                # style the GTK3 "frame > border" node
+                frame.add_css_class("frame")
                 # create inner content box
                 content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                for _m in ("set_margin_start", "set_margin_end", "set_margin_top", "set_margin_bottom"):
+                    getattr(content, _m)(6)
                 try:
                     content.set_hexpand(True)
                     content.set_vexpand(True)
@@ -147,6 +152,9 @@ class YCheckBoxFrameGtk(YSingleChildContainerWidget):
                 if hasattr(frame, "set_label_widget"):
                     try:
                         frame.set_label_widget(check)
+                        check.set_margin_start(6)
+                        check.set_margin_end(6)
+                        check.set_margin_top(4)
                     except Exception:
                         # fallback: append check above content
                         pass

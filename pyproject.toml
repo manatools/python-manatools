@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "python-manatools"
-version = "0.99.4"
+version = "0.99.6"
 description = "Framework to build ManaTools applications"
 license = "LGPL-2.1-or-later"
 readme = "README.md"
@@ -59,6 +59,7 @@ classifiers = [
    "Development Status :: 3 - Alpha",
    "Intended Audience :: Developers",
    "Operating System :: POSIX :: Linux",
+   "Operating System :: Microsoft :: Windows",
    "Topic :: System :: Operating System",
 ]
 
@@ -67,12 +68,14 @@ classifiers = [
 
 [tool.poetry.dependencies]
 python = "^3.9"
-dbus-python = "*"
+dbus-python = { version = "*", markers = "sys_platform == 'linux'" }
+# Python on Windows ships no curses module; the NCurses backend needs this port
+windows-curses = { version = "*", markers = "sys_platform == 'win32'" }
 python-gettext = "*"
 PyYAML = "*"
 
 # Optional dependencies for gui backend extras
-PySide6 = { version = ">=6.5", optional = true }
+PySide6 = { version = ">=6.5", optional = true, python = "<3.15" }
 PyCairo = { version = "*", optional = true }
 PyGObject = { version = ">=3.42", optional = true }
 
