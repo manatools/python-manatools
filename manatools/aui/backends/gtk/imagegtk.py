@@ -40,14 +40,27 @@ class _Picture(Gtk.Picture):
         if owner.hasZeroSize(dim):
             return (0, 0, -1, -1)
         if owner.autoScale():
-            return Gtk.Picture.do_measure(self, orientation, for_size)
+            return self._chain_measure(orientation, for_size, horizontal)
         paintable = self.get_paintable()
         if paintable is None:
             return (0, 0, -1, -1)
         natural = paintable.get_intrinsic_width() if horizontal else paintable.get_intrinsic_height()
         if natural <= 0:
-            return Gtk.Picture.do_measure(self, orientation, for_size)
+            return self._chain_measure(orientation, for_size, horizontal)
         return (0, natural, -1, -1)
+
+    def _chain_measure(self, orientation, for_size, horizontal):
+        """Gtk.Picture's own measurement, without its horizontal baselines.
+
+        Gtk.Picture answers a horizontal measure with baselines of 0, which
+        GTK rejects ("reported a horizontal baseline") because a baseline is
+        only meaningful vertically.
+        """
+        minimum, natural, min_baseline, nat_baseline = Gtk.Picture.do_measure(
+            self, orientation, for_size)
+        if horizontal:
+            min_baseline = nat_baseline = -1
+        return (minimum, natural, min_baseline, nat_baseline)
 
 
 class YImageGtk(YWidget):
@@ -60,7 +73,7 @@ class YImageGtk(YWidget):
 
     def __init__(self, parent=None, imageFileName="", fallBackName=None):
         super().__init__(parent)
-        self._imageFileName = imageFileName
+        self._imageFileName = check_image_name(imageFileName)
         # fallBackName is reserved for text-mode backends; ignored here.
         self._fallback_name = fallBackName
         self._auto_scale = False
@@ -75,6 +88,8 @@ class YImageGtk(YWidget):
         return self._imageFileName
 
     def setImage(self, imageFileName):
+        """Show *imageFileName*; a name that is not a string raises TypeError."""
+        check_image_name(imageFileName)
         try:
             self._imageFileName = imageFileName
             if getattr(self, '_backend_widget', None) is None:
@@ -106,9 +121,7 @@ class YImageGtk(YWidget):
         """
         # A name is treated as a file path only when it is absolute or contains
         # a directory separator.  Bare names go straight to icon theme lookup.
-        is_file_path = bool(imageFileName) and (
-            os.path.isabs(imageFileName) or os.sep in imageFileName
-        )
+        is_file_path = looks_like_file_path(imageFileName)
 
         if is_file_path and os.path.isfile(imageFileName):
             # Attempt 1: new_from_filename — SVG rendered at display resolution
@@ -190,17 +203,21 @@ class YImageGtk(YWidget):
         return bool(self._auto_scale)
 
     def setAutoScale(self, on=True):
+        check_bool(on, "on")
         try:
-            self._auto_scale = bool(on)
+            self._auto_scale = on
             self._apply_size_policy()
         except Exception:
             self._logger.exception("setAutoScale failed")
 
     def hasZeroSize(self, dim):
+        check_dimension(dim)
         return bool(self._zero_size.get(dim, False))
 
     def setZeroSize(self, dim, zeroSize=True):
-        self._zero_size[dim] = bool(zeroSize)
+        check_dimension(dim)
+        check_bool(zeroSize, "zeroSize")
+        self._zero_size[dim] = zeroSize
         try:
             self._apply_size_policy()
             if getattr(self, '_backend_widget', None) is not None:
@@ -268,6 +285,8 @@ class YImageGtk(YWidget):
             self._logger.exception("_apply_size_policy failed")
 
     def setStretchable(self, dim, new_stretch):
+        check_dimension(dim)
+        check_bool(new_stretch, "new_stretch")
         try:
             super().setStretchable(dim, new_stretch)
         except Exception:
