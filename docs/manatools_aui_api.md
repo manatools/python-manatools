@@ -1483,14 +1483,26 @@ img.autoScale()     -> bool
 
 A name that cannot be loaded — a missing file, a file that is no image, an unknown theme icon, the empty string — clears the widget; the previous image does not stay on screen. `imageFileName()` returns the name as given.
 
+#### Invalid arguments
+
+Every setter validates its arguments and raises before changing anything, so a wrong value is reported instead of being stored and silently ignored:
+
+| Call | Raises |
+|---|---|
+| `setImage(x)` with a non-`str` (`None`, an int, `bytes`, a bool) | `TypeError` |
+| `setAutoScale(x)`, `setZeroSize(dim, x)`, `setStretchable(dim, x)` with a non-`bool` | `TypeError` |
+| `setZeroSize(dim, …)`, `hasZeroSize(dim)`, `setStretchable(dim, …)` with a `dim` that is not a `YUIDimension` | `TypeError` |
+
+The empty string is valid: it clears the image.
+
 #### Backend-specific notes
 
 | Backend | Behaviour |
 |---|---|
 | **GTK4** | Uses a `Gtk.Picture`: files are loaded as a `Gdk.Texture`, theme icons through `Gtk.IconTheme`. Scaling follows the allocation (`ContentFit` `FILL` when stretchable, `CONTAIN` with auto-scale). |
 | **Qt6** | Uses a `QLabel` subclass. Scaling is applied in `resizeEvent` so the image always tracks the label's allocated size. Under a platform without an icon theme (e.g. `offscreen`) theme icon names are not found. |
-| **Web** | An `<img>` in a `<div>`. A file is inlined in the page as a data URI; a theme icon is fetched from `/icon/<name>`. Scaling is done in CSS, which sizes the height from the width: when only the horizontal axis is stretchable the height follows the aspect ratio instead of keeping the natural size, and an auto-scaled image in a box without a fixed height fills the width. An unknown theme icon leaves an empty 48 px box. |
-| **NCurses** | No pixel rendering. A Unicode box is drawn at the widget's character-cell allocation. The `fallBackName` text (or image basename) is displayed centred inside the frame. `setAutoScale()` and `setZeroSize()` are stored only. |
+| **Web** | An `<img>` in a `<div>`. A file is inlined in the page as a data URI, up to `imageweb.MAX_INLINE_IMAGE_BYTES` (8 MB) — a larger file is not shown, since its bytes travel with every page and every update; a theme icon is fetched from `/icon/<name>`. Scaling is done in CSS, which sizes the height from the width: when only the horizontal axis is stretchable the height follows the aspect ratio instead of keeping the natural size, and an auto-scaled image in a box without a fixed height fills the width. An unknown theme icon leaves an empty 48 px box. |
+| **NCurses** | No pixel rendering. A Unicode box is drawn at the widget's character-cell allocation. The `fallBackName` text (or image basename) is displayed centred inside the frame. `setZeroSize()` hides the placeholder; `setAutoScale()` is stored only. |
 
 #### NCurses `fallBackName` usage
 
