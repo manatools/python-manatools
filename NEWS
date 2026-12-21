@@ -14,6 +14,8 @@ Python-manatools
      %PROGRAMDATA% and %APPDATA%; icon themes are searched in MANATOOLS_ICON_PATH and the
      Python prefix, and tools/install-icon-theme.ps1 installs Breeze icons on Windows.
    - added YDialog::activate()` to bring an open dialog to the foreground and focus it.
+   - YTable cells now render their icon (YTableCell.iconName()) on Qt, GTK and Web;
+     ignored on NCurses (Matteo Pasotti)
 
 0.99.5
    - Added YTable row activation with YEventReason.Activated via double-click or Enter across Qt, GTK, NCurses and Web backends.
