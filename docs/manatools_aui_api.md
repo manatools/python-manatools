@@ -2,7 +2,7 @@
 
 ## Overview
 
-`manatools.aui` is a backend-agnostic UI abstraction layer inspired by libyui. It supports three backends: **GTK4**, **Qt6 (PySide6)** and **NCurses**. Application code uses a single API regardless of the backend in use.
+`manatools.aui` is a backend-agnostic UI abstraction layer inspired by libyui. It supports four backends: **GTK4**, **Qt6 (PySide6)**, **NCurses**, and **Web**. Application code uses a single API regardless of the backend in use.
 
 ```python
 from manatools.aui.yui import YUI, YUI_ui
@@ -12,7 +12,7 @@ from manatools.aui.yui import YUI, YUI_ui
 
 ## 1. Backend Selection and Initialization
 
-The backend is selected at startup by reading the `MUI_BACKEND` environment variable. Accepted values are `gtk`, `qt` and `ncurses` (case-insensitive). When the variable is not set, backends are probed in this order: Qt → GTK → NCurses.
+The backend is selected at startup by reading the `MUI_BACKEND` environment variable. Accepted values are `gtk`, `qt`, `ncurses`, and `web` (case-insensitive). When the variable is not set, backends are probed in this order: Qt → GTK → NCurses. The Web backend must be selected explicitly.
 
 ```python
 import os
@@ -383,9 +383,30 @@ dialog.isTopmostDialog()             -> bool
 
 ```python
 dialog.open()                        # present the dialog (called automatically by waitForEvent)
+dialog.activate()                    -> bool  # raise/focus an open dialog
 dialog.isOpen()                      -> bool
+dialog.width()                       -> int   # current dialog width in pixels (positive)
+dialog.height()                      -> int   # current dialog height in pixels (positive)
+dialog.setSize(w: int, h: int)      # request a dialog size in pixels
 dialog.destroy(doThrow=True)         # close and remove from stack
 ```
+
+`width()` and `height()` always return positive integers that are safe to pass to
+size APIs such as `createMinSize()`. GUI backends return the current window size
+in pixels; terminal backends map the current character-grid size to pixels.
+
+`activate()` brings an open dialog to the foreground and focuses it. It returns
+`False` if the dialog is not open. Qt restores and raises the window, GTK presents
+it, NCurses makes it the current dialog and requests a redraw, and Web focuses the
+dialog in the connected browser page (subject to browser window-focus policies).
+
+`setSize(w, h)` validates that both values are positive integers and ignores
+invalid requests. On Qt and GTK it behaves like a manual window resize:
+if called before `open()` the dialog starts with that size, if called after
+`open()` it is applied to the live window. Existing minimum-size constraints
+(such as `createMinSize()`) are always respected, so the effective size never
+goes below the established minimum. NCurses and Web backends intentionally
+implement `setSize()` as a no-op.
 
 ### Event loop
 
@@ -1914,6 +1935,7 @@ def doSomethingIntoLoop(self):
 
 ```python
 dialog.running  -> bool     # True while the event loop is active
+dialog.activate() -> bool   # restore/focus the open dialog through its backend
 dialog.timeout  -> int      # waitForEvent timeout in ms (0 = infinite)
 dialog.factory  -> YWidgetFactory
 dialog.eventManager -> EventManager

@@ -29,11 +29,14 @@ from ... import yui as yui_mod
 import os
 import logging
 import signal
-import fcntl
+import socket
 
 class YDialogQt(YSingleChildContainerWidget):
     """Qt6 main window wrapper that manages dialog state and default buttons."""
     _open_dialogs = []
+    _FALLBACK_WIDTH_PX = 640
+    _FALLBACK_HEIGHT_PX = 480
+    _MAX_DIALOG_SIZE_PX = 100000
     
     def __init__(self, dialog_type=YDialogType.YMainDialog, color_mode=YDialogColorMode.YDialogNormalColor):
         super().__init__()
@@ -53,6 +56,7 @@ class YDialogQt(YSingleChildContainerWidget):
         self._prev_wakeup_fd = None
         self._prev_sigint_handler = None
         self._default_button = None
+        self._requested_size = None
         YDialogQt._open_dialogs.append(self)
         self._logger = logging.getLogger(f"manatools.aui.qt.{self.__class__.__name__}")
     
@@ -132,6 +136,164 @@ class YDialogQt(YSingleChildContainerWidget):
      
     def isOpen(self):
          return self._is_open
+
+    def activate(self) -> bool:
+        """Restore and focus this dialog if it is open."""
+        if not self._is_open or self._qwidget is None:
+            return False
+        self._qwidget.showNormal()
+        self._qwidget.raise_()
+        self._qwidget.activateWindow()
+        return True
+
+    @staticmethod
+    def _normalize_dialog_size(value, fallback):
+        """Return a strictly positive integer size in pixels."""
+        try:
+            size = int(value)
+        except Exception:
+            size = 0
+        if size <= 0:
+            return int(fallback)
+        return size
+
+    @classmethod
+    def _parse_size_input(cls, width, height):
+        """Validate setSize() inputs and return a tuple (width, height) or None."""
+        for value in (width, height):
+            if isinstance(value, bool) or not isinstance(value, int):
+                return None
+        if width <= 0 or height <= 0:
+            return None
+        if width > cls._MAX_DIALOG_SIZE_PX or height > cls._MAX_DIALOG_SIZE_PX:
+            return None
+        return (int(width), int(height))
+
+    def _minimum_dialog_size(self):
+        """Return effective dialog minimum size as (width, height)."""
+        min_w = 1
+        min_h = 1
+        if self._qwidget is not None:
+            try:
+                min_w = max(min_w, int(self._qwidget.minimumWidth()))
+            except Exception:
+                pass
+            try:
+                min_h = max(min_h, int(self._qwidget.minimumHeight()))
+            except Exception:
+                pass
+            try:
+                hint = self._qwidget.minimumSizeHint()
+                if hint is not None and hint.isValid():
+                    min_w = max(min_w, int(hint.width()))
+                    min_h = max(min_h, int(hint.height()))
+            except Exception:
+                pass
+
+        try:
+            declared = self._find_declared_min_size(self.child())
+        except Exception:
+            declared = None
+        if declared:
+            try:
+                min_w = max(min_w, int(declared[0]))
+                min_h = max(min_h, int(declared[1]))
+            except Exception:
+                pass
+        return (max(1, min_w), max(1, min_h))
+
+    def _apply_requested_size(self):
+        """Apply a pending setSize() request respecting minimum constraints."""
+        if self._qwidget is None or self._requested_size is None:
+            return
+        req_w, req_h = self._requested_size
+        min_w, min_h = self._minimum_dialog_size()
+        target_w = max(req_w, min_w)
+        target_h = max(req_h, min_h)
+        try:
+            self._qwidget.resize(int(target_w), int(target_h))
+        except Exception:
+            self._logger.exception("Failed to apply dialog size request")
+
+    def setSize(self, w, h):
+        """Request a dialog size in pixels; invalid values are ignored."""
+        parsed = self._parse_size_input(w, h)
+        if parsed is None:
+            self._logger.warning("Ignoring invalid setSize(%r, %r) request", w, h)
+            return
+        self._requested_size = parsed
+        if self._qwidget is not None:
+            self._apply_requested_size()
+
+    def width(self):
+        """Return the current dialog width in pixels as a positive int."""
+        candidates = []
+        if self._qwidget is not None:
+            try:
+                candidates.append(self._qwidget.width())
+            except Exception:
+                pass
+            try:
+                candidates.append(self._qwidget.geometry().width())
+            except Exception:
+                pass
+            try:
+                hint = self._qwidget.sizeHint()
+                if hint is not None:
+                    candidates.append(hint.width())
+            except Exception:
+                pass
+            try:
+                min_hint = self._qwidget.minimumSizeHint()
+                if min_hint is not None:
+                    candidates.append(min_hint.width())
+            except Exception:
+                pass
+
+        for value in candidates:
+            normalized = self._normalize_dialog_size(value, 0)
+            if normalized > 0:
+                return normalized
+
+        declared = self._find_declared_min_size(self.child())
+        if declared:
+            return self._normalize_dialog_size(declared[0], self._FALLBACK_WIDTH_PX)
+        return self._FALLBACK_WIDTH_PX
+
+    def height(self):
+        """Return the current dialog height in pixels as a positive int."""
+        candidates = []
+        if self._qwidget is not None:
+            try:
+                candidates.append(self._qwidget.height())
+            except Exception:
+                pass
+            try:
+                candidates.append(self._qwidget.geometry().height())
+            except Exception:
+                pass
+            try:
+                hint = self._qwidget.sizeHint()
+                if hint is not None:
+                    candidates.append(hint.height())
+            except Exception:
+                pass
+            try:
+                min_hint = self._qwidget.minimumSizeHint()
+                if min_hint is not None:
+                    candidates.append(min_hint.height())
+            except Exception:
+                pass
+
+        for value in candidates:
+            normalized = self._normalize_dialog_size(value, 0)
+            if normalized > 0:
+                return normalized
+
+        declared = self._find_declared_min_size(self.child())
+        if declared:
+            return self._normalize_dialog_size(declared[1], self._FALLBACK_HEIGHT_PX)
+        return self._FALLBACK_HEIGHT_PX
     
     def _get_parent_qwidget(self):
         """Return the Qt widget of the dialog directly below this one in the stack.
@@ -317,6 +479,10 @@ class YDialogQt(YSingleChildContainerWidget):
             self._apply_initial_size()
         except Exception:
             self._logger.exception("Failed to apply initial dialog size", exc_info=True)
+        try:
+            self._apply_requested_size()
+        except Exception:
+            self._logger.exception("Failed to apply requested initial dialog size", exc_info=True)
         
         self._backend_widget = self._qwidget
         self._qwidget.closeEvent = self._on_close_event
@@ -585,22 +751,19 @@ class YDialogQt(YSingleChildContainerWidget):
     def _setup_sigint_notifier(self, loop):
         """Install a wakeup fd and QSocketNotifier to gracefully quit on Ctrl-C."""
         try:
-            # create non-blocking pipe
-            rfd, wfd = os.pipe()
-            for fd in (rfd, wfd):
-                try:
-                    flags = fcntl.fcntl(fd, fcntl.F_GETFL)
-                    fcntl.fcntl(fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
-                except Exception:
-                    pass
+            # non-blocking socket pair rather than a pipe: on Windows both
+            # signal.set_wakeup_fd and QSocketNotifier only accept sockets
+            rsock, wsock = socket.socketpair()
+            rsock.setblocking(False)
+            wsock.setblocking(False)
             prev = None
             try:
                 # store previous wakeup fd to restore later
-                prev = signal.set_wakeup_fd(wfd)
+                prev = signal.set_wakeup_fd(wsock.fileno())
             except Exception:
                 prev = None
-            self._sigint_r = rfd
-            self._sigint_w = wfd
+            self._sigint_r = rsock
+            self._sigint_w = wsock
             self._prev_wakeup_fd = prev
             # install a noop SIGINT handler to prevent KeyboardInterrupt
             try:
@@ -615,13 +778,14 @@ class YDialogQt(YSingleChildContainerWidget):
             except Exception:
                 pass
             # notifier to watch read end
-            notifier = QtCore.QSocketNotifier(self._sigint_r, QtCore.QSocketNotifier.Read)
+            notifier = QtCore.QSocketNotifier(self._sigint_r.fileno(), QtCore.QSocketNotifier.Read)
             def _on_readable():
                 try:
                     # drain bytes written by signal module
                     while True:
                         try:
-                            os.read(self._sigint_r, 1024)
+                            if not self._sigint_r.recv(1024):
+                                break
                         except BlockingIOError:
                             break
                         except KeyboardInterrupt:
@@ -674,13 +838,13 @@ class YDialogQt(YSingleChildContainerWidget):
         try:
             if self._sigint_r is not None:
                 try:
-                    os.close(self._sigint_r)
+                    self._sigint_r.close()
                 except Exception:
                     pass
                 self._sigint_r = None
             if self._sigint_w is not None:
                 try:
-                    os.close(self._sigint_w)
+                    self._sigint_w.close()
                 except Exception:
                     pass
                 self._sigint_w = None

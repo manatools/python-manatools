@@ -45,6 +45,8 @@
         connectWebSocket();
         attachEventListeners();
         initContextMenuListeners();
+        window.addEventListener('resize', reportViewportSize);
+        reportViewportSize();
         const reloadBtn = document.getElementById('mana-reload-btn');
         if (reloadBtn) reloadBtn.addEventListener('click', function () { window.location.reload(); });
     }
@@ -73,6 +75,7 @@
                     .map(function (tr) { const t = tr.closest('.mana-ytable'); return t ? getWidgetId(t) : ''; })
                     .filter(Boolean);
                 sendEvent({ type: 'ready', ctx_token: ctxToken, deferred: deferred });
+                reportViewportSize();
             };
 
             ws.onmessage = function (event) {
@@ -129,6 +132,26 @@
         }
     }
 
+    function reportViewportSize() {
+        const width = Math.max(
+            1,
+            window.innerWidth || 0,
+            document.documentElement ? (document.documentElement.clientWidth || 0) : 0
+        );
+        const height = Math.max(
+            1,
+            window.innerHeight || 0,
+            document.documentElement ? (document.documentElement.clientHeight || 0) : 0
+        );
+        sendEvent({
+            type: 'viewport',
+            data: {
+                width: width,
+                height: height,
+            }
+        });
+    }
+
     // ============================================
     // Server → client messages
     // ============================================
@@ -149,6 +172,9 @@
                 if (ctxMenu) closeContextMenu(true);
                 hideIdle();
                 showModal(message.dialog_id, message.html, message.element_id);
+                break;
+            case 'activate':
+                activateDialog(message.dialog_id);
                 break;
             case 'hide_modal':
                 if (ctxMenu && message.dialog_id && ctxMenu.dialogId === message.dialog_id) {
@@ -261,6 +287,27 @@
     function hideModal(dialogId, elementId) {
         const modal = findModal(dialogId, elementId);
         if (modal) modal.remove();
+    }
+
+    function activateDialog(dialogId) {
+        const target = findModal(dialogId) || document.getElementById('mana-app');
+        if (!target) return;
+
+        try {
+            window.focus();
+        } catch (_error) {
+            // Browser focus may be restricted by the host environment.
+        }
+
+        const focusable = target.querySelector(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+            'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        const focusTarget = focusable || target;
+        if (focusTarget === target && !target.hasAttribute('tabindex')) {
+            target.tabIndex = -1;
+        }
+        focusTarget.focus({ preventScroll: true });
     }
 
     function applyUpdates(updates) {

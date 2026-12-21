@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import uuid
 from typing import Optional
 
@@ -33,15 +34,59 @@ def parse_filter_patterns(filter_str: str):
         return []
 
 
+def _windows_documents_dir() -> Optional[str]:
+    """Return FOLDERID_Documents from SHGetKnownFolderPath, or None.
+
+    The shell allocates the returned string, so its length is not limited
+    to MAX_PATH (260) as with the older SHGetFolderPathW buffer.
+    """
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class _GUID(ctypes.Structure):
+            _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD),
+                        ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+
+        # FOLDERID_Documents {FDD39AD0-238F-46AF-ADB4-6C85480369C7}
+        folder_id = _GUID(0xFDD39AD0, 0x238F, 0x46AF,
+                          (ctypes.c_ubyte * 8)(0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7))
+        get_path = ctypes.windll.shell32.SHGetKnownFolderPath
+        get_path.argtypes = [ctypes.POINTER(_GUID), wintypes.DWORD, wintypes.HANDLE,
+                             ctypes.POINTER(ctypes.c_wchar_p)]
+        get_path.restype = ctypes.c_long
+        free = ctypes.windll.ole32.CoTaskMemFree
+        free.argtypes = [ctypes.c_void_p]
+        free.restype = None
+
+        raw = ctypes.c_wchar_p()
+        hr = get_path(ctypes.byref(folder_id), 0, None, ctypes.byref(raw))
+        try:
+            return raw.value if hr == 0 else None
+        finally:
+            # Free the shell's buffer whatever the result (NULL is allowed).
+            free(ctypes.cast(raw, ctypes.c_void_p))
+    except Exception:
+        return None
+
+
 def documents_dir() -> str:
     """Return the user's XDG documents directory, falling back to home.
 
     The name is locale-dependent (Documents, Documenti, Dokumente, …), so it
     must be resolved at runtime rather than hardcoded.  ``xdg-user-dir`` is
     tried first; if the binary is missing, ~/.config/user-dirs.dirs is parsed
-    directly.  Home is returned whenever the lookup fails or names a directory
-    that does not exist.
+    directly.  On Windows the shell is asked instead (see
+    :func:`_windows_documents_dir`), which also follows a Documents folder
+    redirected to OneDrive.  Home is returned whenever the lookup fails or
+    names a directory that does not exist.
     """
+    if sys.platform == "win32":
+        path = _windows_documents_dir()
+        if path and os.path.isdir(path):
+            return path
+        return os.path.expanduser("~")
+
     try:
         xdg = shutil.which("xdg-user-dir")
         if xdg:
@@ -73,6 +118,27 @@ def documents_dir() -> str:
         pass
 
     return os.path.expanduser("~")
+
+
+def icon_theme_dirs():
+    """Return the existing icon theme roots (directories holding hicolor/, …).
+
+    ``MANATOOLS_ICON_PATH`` (``os.pathsep``-separated) comes first, so users
+    can point at an icon theme of their choice.  Windows has no system icon
+    themes; there ``<prefix>/share/icons`` is searched, which is where MSYS2
+    and conda install them.  Elsewhere the XDG system and user roots are used.
+    """
+    dirs = [d for d in os.environ.get("MANATOOLS_ICON_PATH", "").split(os.pathsep) if d]
+    if sys.platform == "win32":
+        dirs += [os.path.join(p, "share", "icons") for p in (sys.prefix, sys.base_prefix)]
+    else:
+        dirs += ["/usr/share/icons", "/usr/local/share/icons",
+                 os.path.expanduser("~/.local/share/icons")]
+    found = []
+    for d in dirs:
+        if d not in found and os.path.isdir(d):
+            found.append(d)
+    return found
 
 
 def list_entries(current_dir: str, select_file: bool, patterns):
