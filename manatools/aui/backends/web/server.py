@@ -314,11 +314,13 @@ class WebSocketHandler:
 class PageBuilder:
     """
     Builds the full HTML page by loading ``templates/base.html`` from the
-    package and substituting the three runtime slots:
+    package and substituting the four runtime slots:
 
     * ``{{ title }}``       - window / tab title
     * ``{{ app_name }}``    - navbar brand text
     * ``{{ dialog_html }}`` - rendered widget tree
+    * ``{{ bs_theme }}``    - initial ``data-bs-theme`` value
+      (``auto`` / ``light`` / ``dark``)
 
     The template is read from disk exactly once (class-level cache) so
     repeated requests pay no I/O cost.
@@ -342,12 +344,16 @@ class PageBuilder:
         return cls._template
 
     @classmethod
-    def build(cls, *, title: str, app_name: str, dialog_html: str) -> str:
+    def build(cls, *, title: str, app_name: str, dialog_html: str,
+              bs_theme: str = "auto") -> str:
         """Return the complete HTML document as a string."""
+        if bs_theme not in ("auto", "light", "dark"):
+            bs_theme = "auto"
         return (
             cls._load_template()
             .replace("{{ title }}", title)
             .replace("{{ app_name }}", app_name)
+            .replace("{{ bs_theme }}", bs_theme)
             .replace("{{ dialog_html }}", dialog_html)
         )
 
@@ -509,6 +515,23 @@ class ManaToolsRequestHandler(http.server.BaseHTTPRequestHandler):
         return "ManaTools"
 
     @staticmethod
+    def _resolve_bs_theme() -> str:
+        """Map the requested color scheme to a ``data-bs-theme`` value.
+
+        System becomes ``auto`` (the browser resolves it); when the
+        application object does not exist yet, ``auto`` is the default.
+        """
+        try:
+            from ...yui import YUI
+            app = YUI.application()
+            scheme = app.colorScheme() if app is not None else None
+            if scheme is not None and scheme.value in ("light", "dark"):
+                return scheme.value
+        except Exception:
+            pass
+        return "auto"
+
+    @staticmethod
     def _topmost_dialog() -> Optional["YDialogWeb"]:
         """Return the dialog that receives browser events (the topmost one)."""
         from .dialogweb import YDialogWeb
@@ -537,6 +560,7 @@ class ManaToolsRequestHandler(http.server.BaseHTTPRequestHandler):
                 title=title,
                 app_name=title,
                 dialog_html=dialog_html,
+                bs_theme=self._resolve_bs_theme(),
             )
             encoded = html.encode("utf-8")
             self.send_response(200)

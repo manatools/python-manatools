@@ -24,6 +24,7 @@ from typing import Optional, List, TYPE_CHECKING
 from importlib.resources import files
 
 from ...yui_common import (
+    YColorScheme,
     YSingleChildContainerWidget,
     YDialogType,
     YDialogColorMode,
@@ -537,6 +538,13 @@ class YDialogWeb(YSingleChildContainerWidget):
         if not isinstance(event_data, dict):
             event_data = {}
 
+        # The browser's resolved-theme report targets no widget: it updates
+        # application state only, never the event queue.
+        if reason_str == "theme_resolved":
+            if not widget_id:
+                self._handle_theme_resolved(event_data)
+            return
+
         widget = self._lookup_widget(widget_id)
         if not widget:
             logger.warning("Widget not found: %s", widget_id)
@@ -655,6 +663,26 @@ class YDialogWeb(YSingleChildContainerWidget):
             self._viewport_width_px = width
         if height is not None:
             self._viewport_height_px = height
+
+    @staticmethod
+    def _handle_theme_resolved(event_data: dict):
+        """Record the color scheme the browser resolved ``System`` to.
+
+        The payload is whitelisted to the two values the browser can resolve
+        (``light`` / ``dark``); anything else is ignored.  No YEvent reaches
+        the application queue: effectiveColorScheme() is a pull-style API.
+        """
+        scheme_str = event_data.get("scheme")
+        if scheme_str not in ("light", "dark"):
+            logger.debug("theme_resolved: ignoring scheme %r", scheme_str)
+            return
+        try:
+            from ...yui import YUI
+            app = YUI.application()
+            if app is not None and hasattr(app, "_set_resolved_color_scheme"):
+                app._set_resolved_color_scheme(YColorScheme(scheme_str))
+        except Exception:
+            logger.debug("theme_resolved: could not reach the application", exc_info=True)
 
     # ------------------------------------------------------------------
     # Context menus

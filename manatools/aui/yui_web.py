@@ -7,8 +7,10 @@ User interaction is handled via WebSocket for real-time communication.
 
 import logging
 import os
+import threading
 from typing import Optional, Tuple
 from .yui_common import (
+    YColorScheme,
     YDialogType,
     YDialogColorMode,
     YUIDimension,
@@ -97,6 +99,13 @@ class YApplicationWeb:
         self._credits = ""
         self._information = ""
         self._logo = ""
+        # Color scheme: what the application requested, and what the browser
+        # resolved it to (reported back via the theme_resolved message).
+        # Written by the application thread and by server threads, so both
+        # fields are guarded by the same lock.
+        self._color_scheme = YColorScheme.System
+        self._resolved_color_scheme: Optional[YColorScheme] = None
+        self._color_scheme_lock = threading.Lock()
         self._logger = logging.getLogger(f"manatools.aui.web.{self.__class__.__name__}")
 
     def iconBasePath(self):
@@ -171,6 +180,55 @@ class YApplicationWeb:
 
     def logo(self) -> str:
         return self._logo or ""
+
+    # --- Color scheme ---
+
+    def setColorScheme(self, scheme) -> None:
+        """Request a color scheme: System follows the browser, Light/Dark force it.
+
+        Stores the request and tells connected browsers to re-skin live.  When
+        no server is running yet (no dialog opened), the value is only stored:
+        the first page render picks it up as the initial ``data-bs-theme``.
+        """
+        if not isinstance(scheme, YColorScheme):
+            raise TypeError(
+                f"setColorScheme expects a YColorScheme, got {type(scheme).__name__}"
+            )
+        with self._color_scheme_lock:
+            self._color_scheme = scheme
+        try:
+            from .backends.web.server import current_server
+            server = current_server()
+            if server is not None:
+                server.broadcast({"type": "set_theme", "scheme": scheme.value})
+        except Exception:
+            self._logger.debug("setColorScheme: broadcast failed", exc_info=True)
+
+    def colorScheme(self) -> YColorScheme:
+        """Return the requested color scheme (may be System)."""
+        with self._color_scheme_lock:
+            return self._color_scheme
+
+    def effectiveColorScheme(self) -> YColorScheme:
+        """Return the resolved scheme: Light or Dark, never System.
+
+        The browser resolves ``System`` against its own preference and reports
+        back over the WebSocket; until that report arrives the requested
+        scheme is assumed (Light for System: browsers default to light).
+        """
+        with self._color_scheme_lock:
+            # A forced scheme always wins: a browser report from an earlier
+            # System phase must not shadow it.
+            if self._color_scheme is not YColorScheme.System:
+                return self._color_scheme
+            if self._resolved_color_scheme is not None:
+                return self._resolved_color_scheme
+            return YColorScheme.Light
+
+    def _set_resolved_color_scheme(self, scheme: YColorScheme) -> None:
+        """Record the scheme the browser resolved to (theme_resolved message)."""
+        with self._color_scheme_lock:
+            self._resolved_color_scheme = scheme
 
     def isTextMode(self) -> bool:
         """Return True so callers start a GLib main loop for D-Bus signal dispatch.
