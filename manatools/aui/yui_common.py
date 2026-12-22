@@ -214,6 +214,16 @@ class YDialogColorMode(Enum):
     YDialogInfoColor = 1
     YDialogWarnColor = 2
 
+class YColorScheme(Enum):
+    """Requested application color scheme.
+
+    System follows the desktop / terminal / browser preference; Light and
+    Dark force the respective theme where the backend can.
+    """
+    System = "system"
+    Light = "light"
+    Dark = "dark"
+
 class YEventType(Enum):
     NoEvent = 0
     WidgetEvent = 1
