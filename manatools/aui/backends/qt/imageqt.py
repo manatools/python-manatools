@@ -56,6 +56,7 @@ class YImageQt(YWidget):
                 return
             self._qicon = None
             self._pixmap = None
+            self._icon_natural = None
             self._aspect_ratio = 1.0
             if imageFileName:
                 self._load_source(imageFileName)
@@ -75,18 +76,27 @@ class YImageQt(YWidget):
         except Exception:
             ico = None
         if ico is not None and not ico.isNull():
+            is_theme = not looks_like_file_path(imageFileName)
             size = None
-            try:
-                sizes = ico.availableSizes()
-                if sizes:
-                    size = max(sizes, key=lambda sz: sz.width() * sz.height())
-            except Exception:
-                size = None
+            if is_theme:
+                # Contract: a theme icon shows at THEME_ICON_SIZE_PX on every
+                # backend (GTK looks it up at 48, the web CSS sizes it to 48),
+                # whatever sizes the theme ships.
+                size = QtCore.QSize(THEME_ICON_SIZE_PX, THEME_ICON_SIZE_PX)
+            else:
+                try:
+                    sizes = ico.availableSizes()
+                    if sizes:
+                        size = max(sizes, key=lambda sz: sz.width() * sz.height())
+                except Exception:
+                    size = None
             # A file that is no image gives an icon that paints nothing.
             probe = ico.pixmap(size if size is not None
                                else QtCore.QSize(THEME_ICON_SIZE_PX, THEME_ICON_SIZE_PX))
             if probe is not None and not probe.isNull():
                 self._qicon = ico
+                self._icon_natural = ((size.width(), size.height()) if size is not None
+                                      else (THEME_ICON_SIZE_PX, THEME_ICON_SIZE_PX))
                 if size is not None and size.height() > 0:
                     self._aspect_ratio = max(0.0001, float(size.width()) / float(size.height()))
                 return
@@ -230,15 +240,8 @@ class YImageQt(YWidget):
                         if isinstance(getattr(self, "_pixmap", None), QtGui.QPixmap) and not self._pixmap.isNull():
                             pm_w, pm_h = self._pixmap.width(), self._pixmap.height()
                         elif getattr(self, "_qicon", None) is not None:
-                            # Derive natural size from the icon's available sizes
-                            pm_w = pm_h = THEME_ICON_SIZE_PX
-                            try:
-                                sizes = self._qicon.availableSizes()
-                                if sizes:
-                                    best = max(sizes, key=lambda sz: sz.width() * sz.height())
-                                    pm_w, pm_h = best.width(), best.height()
-                            except Exception:
-                                pass
+                            pm_w, pm_h = getattr(self, "_icon_natural",
+                                                 (THEME_ICON_SIZE_PX, THEME_ICON_SIZE_PX))
                         if self.stretchable(YUIDimension.YD_HORIZ):
                             self._backend_widget.setMaximumWidth(QWIDGETSIZE_MAX)
                         else:
@@ -303,13 +306,8 @@ class YImageQt(YWidget):
             if src_pm is not None:
                 nat_w, nat_h = src_pm.width(), src_pm.height()
             elif src_icon is not None:
-                try:
-                    sizes = src_icon.availableSizes()
-                    if sizes:
-                        best = max(sizes, key=lambda sz: sz.width() * sz.height())
-                        nat_w, nat_h = best.width(), best.height()
-                except Exception:
-                    pass
+                nat_w, nat_h = getattr(self, "_icon_natural",
+                                       (THEME_ICON_SIZE_PX, THEME_ICON_SIZE_PX))
             target_w = size.width()  if self.stretchable(YUIDimension.YD_HORIZ) else nat_w
             target_h = size.height() if self.stretchable(YUIDimension.YD_VERT)  else nat_h
             target_w = max(1, target_w)
