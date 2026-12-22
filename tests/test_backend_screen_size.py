@@ -1,6 +1,7 @@
 """Tests for backend screen-size reporting."""
 
 import importlib
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -71,12 +72,50 @@ def test_gtk_screen_size_returns_none_without_a_display(monkeypatch):
     assert backend.screenSize() is None
 
 
+def test_curses_screen_size_returns_live_columns_then_rows():
+    module, backend_class = _load_backend(
+        "manatools.aui.yui_curses", "YUICurses", "NCurses backend unavailable")
+    backend = backend_class.__new__(backend_class)
+    dimensions = [24, 80]
+    backend._stdscr = SimpleNamespace(getmaxyx=lambda: tuple(dimensions))
+    cell_width = module.YDialogCurses._CELL_WIDTH_PX
+    cell_height = module.YDialogCurses._CELL_HEIGHT_PX
+
+    assert backend.screenSize() == (80 * cell_width, 24 * cell_height)
+
+    dimensions[:] = [40, 120]
+    assert backend.screenSize() == (120 * cell_width, 40 * cell_height)
+
+
+def test_curses_screen_size_warns_when_not_initialized(caplog):
+    _module, backend_class = _load_backend(
+        "manatools.aui.yui_curses", "YUICurses", "NCurses backend unavailable")
+    backend = backend_class.__new__(backend_class)
+
+    with caplog.at_level(logging.WARNING):
+        assert backend.screenSize() is None
+
+    assert "screen is not initialized" in caplog.text
+
+
+def test_curses_screen_size_warns_when_curses_cannot_read_dimensions(caplog):
+    module, backend_class = _load_backend(
+        "manatools.aui.yui_curses", "YUICurses", "NCurses backend unavailable")
+    backend = backend_class.__new__(backend_class)
+
+    def fail_getmaxyx():
+        raise module.curses.error("not initialized")
+
+    backend._stdscr = SimpleNamespace(getmaxyx=fail_getmaxyx)
+    with caplog.at_level(logging.WARNING):
+        assert backend.screenSize() is None
+
+    assert "Unable to read ncurses terminal size" in caplog.text
+
+
 @pytest.mark.parametrize(
     "module_name,class_name,skip_reason",
-    [
-        ("manatools.aui.yui_curses", "YUICurses", "NCurses backend unavailable"),
-        ("manatools.aui.yui_web", "YUIWeb", "Web backend unavailable"),
-    ],
+    [("manatools.aui.yui_web", "YUIWeb", "Web backend unavailable")],
 )
 def test_non_desktop_backends_report_no_screen_size(
     module_name, class_name, skip_reason

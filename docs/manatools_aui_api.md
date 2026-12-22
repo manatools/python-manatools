@@ -29,12 +29,15 @@ app = YUI.app()         # backend application object
 # aliases: YUI.application(), YUI.yApp()
 factory = ui.widgetFactory()
 backend_name = YUI.backend_name()  # "qt", "gtk", "ncurses", or "web"
-screen_size = ui.screenSize()      # (width, height) in pixels, or None
+screen_size = ui.screenSize()      # (width, height), or None
 ```
 
 `screenSize()` returns the available primary-screen dimensions for graphical
-backends when they can be determined. It returns `None` for NCurses and Web,
-whose terminal and browser viewport dimensions are not desktop screen geometry.
+backends when they can be determined. For NCurses it returns terminal columns
+and rows converted to pixels using the AUI's nominal 8x16-pixel cell metrics.
+This NCurses value is approximate because curses does not expose terminal font
+pixel dimensions. For Web it returns `None` because the browser viewport is
+not desktop screen geometry.
 
 ### NCurses shutdown
 
