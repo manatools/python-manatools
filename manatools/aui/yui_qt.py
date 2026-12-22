@@ -7,6 +7,7 @@ import sys
 from PySide6 import QtWidgets, QtCore, QtGui
 import os
 import logging
+from typing import Optional, Tuple
 from .yui_common import *
 from .backends.qt import *
 from .backends.qt.commonqt import _resolve_icon, _setup_icon_theme, _open_context_menu
@@ -59,6 +60,15 @@ class YUIQt:
     
     def yApp(self):
         return self._application
+
+    def screenSize(self) -> Optional[Tuple[int, int]]:
+        """Return the available geometry of the primary screen, if available."""
+        qapp = getattr(self, "_qapp", None)
+        screen = qapp.primaryScreen() if qapp is not None else None
+        if screen is None:
+            return None
+        geometry = screen.availableGeometry()
+        return int(geometry.width()), int(geometry.height())
 
     def shutdown(self):
         """Release UI resources on application exit.

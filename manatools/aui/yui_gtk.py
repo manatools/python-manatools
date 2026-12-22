@@ -11,7 +11,7 @@ except ValueError as _e:
         "Another library (e.g. pystray) has already loaded a different GTK version."
     ) from _e
 from gi.repository import Gtk, Gdk, GObject, GdkPixbuf, GLib, Gio
-from typing import List
+from typing import List, Optional, Tuple
 import os
 import logging
 from .yui_common import *
@@ -56,6 +56,15 @@ class YUIGtk:
     
     def yApp(self):
         return self._application
+
+    def screenSize(self) -> Optional[Tuple[int, int]]:
+        """Return the available geometry of the first monitor, if available."""
+        display = Gdk.Display.get_default()
+        monitors = display.get_monitors() if display is not None else None
+        if monitors is None or monitors.get_n_items() == 0:
+            return None
+        geometry = monitors.get_item(0).get_geometry()
+        return int(geometry.width), int(geometry.height)
 
     def shutdown(self):
         """Release UI resources on application exit.

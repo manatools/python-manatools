@@ -8,6 +8,7 @@ import sys
 import os
 import time
 import logging
+from typing import Optional, Tuple
 from .yui_common import *
 from .backends.curses import *
 from .backends.curses.commoncurses import _curses_open_context_menu
@@ -116,6 +117,10 @@ class YUICurses:
     
     def yApp(self):
         return self._application
+
+    def screenSize(self) -> Optional[Tuple[int, int]]:
+        """Return None because terminal dimensions are not desktop screen geometry."""
+        return None
 
 class YApplicationCurses:
     def __init__(self):
