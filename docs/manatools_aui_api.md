@@ -502,6 +502,29 @@ app.busyCursor()                  # show busy indicator (best-effort)
 app.normalCursor()                # restore normal cursor
 ```
 
+### Color scheme
+
+```python
+app.setColorScheme(scheme: YColorScheme)   # System | Light | Dark
+app.colorScheme() -> YColorScheme          # the requested scheme
+app.effectiveColorScheme() -> YColorScheme # Light or Dark, never System
+```
+
+`YColorScheme` lives in `yui_common`. `System` (the default) follows the
+desktop, terminal or browser preference; `Light`/`Dark` force a theme where
+the backend can. `setColorScheme` raises `TypeError` on anything that is
+not a `YColorScheme`. Switching live re-skins open dialogs (web broadcasts
+over the WebSocket; Qt/GTK repaint through the toolkit).
+
+Per backend: **Web** maps to Bootstrap's `data-bs-theme` (the browser
+resolves `System` via `prefers-color-scheme` and reports the effective
+value back). **Qt** uses `QStyleHints.setColorScheme` (PySide6 >= 6.8;
+stored-only with a warning on older). **GTK** prefers `Adw.StyleManager`
+when libadwaita is present, else `gtk-application-prefer-dark-theme` —
+without libadwaita, `Light` cannot override a dark desktop theme.
+**NCurses** stores the request (the planned restyle will consume it);
+`effectiveColorScheme()` assumes `Dark` for `System`.
+
 ### File chooser helpers
 
 Blocking helpers that return the selected path or `""` when canceled.
@@ -1784,6 +1807,7 @@ if app.isTextMode():
 | Icons in widgets | Yes (GdkPixbuf) | Yes (QIcon) | Ignored |
 | File dialogs | Gtk.FileDialog (GTK 4.10+) | QFileDialog | In-terminal overlay |
 | `busyCursor()` | Best-effort | QApplication override cursor | No-op |
+| `setColorScheme()` | Adw.StyleManager or prefer-dark flag | QStyleHints (PySide6 >= 6.8) | Stored only (restyle will consume it) |
 | `createPaned` divider | Gtk.Paned (idle-deferred) | QSplitter | Simulated in chars |
 | `createImage` | Full image rendering (GdkPixbuf; scales on size-allocate when stretchable) | Full image rendering (QLabel+QPixmap; scales on resizeEvent when stretchable) | Unicode box frame with `fallBackName` text |
 | `createRichText` | HTML via WebKit / Gtk.Label | QTextBrowser | Plain text fallback |
