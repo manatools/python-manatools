@@ -146,11 +146,15 @@ class YImageWeb(YWidget):
         except OSError:
             logger.warning("YImageWeb: cannot read image file: %s", filename)
             return ""
+        # The stat() size is advisory: the cap is enforced on the read itself,
+        # because the file can grow between the two.
         if stat.st_size > MAX_INLINE_IMAGE_BYTES:
             logger.warning("YImageWeb: image larger than %d bytes, not shown: %s",
                            MAX_INLINE_IMAGE_BYTES, filename)
             return ""
-        key = (filename, stat.st_size, stat.st_mtime_ns)
+        # st_dev/st_ino identify the file itself: a same-sized replacement
+        # with a preserved mtime still gets a different inode.
+        key = (filename, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns)
         cached = getattr(self, "_inline_cache", None)
         if cached is not None and cached[0] == key:
             return cached[1]
@@ -158,7 +162,12 @@ class YImageWeb(YWidget):
             mime, _ = mimetypes.guess_type(filename)
             mime = mime or "image/png"
             with open(filename, "rb") as fh:
-                encoded = base64.b64encode(fh.read()).decode("ascii")
+                data = fh.read(MAX_INLINE_IMAGE_BYTES + 1)
+            if len(data) > MAX_INLINE_IMAGE_BYTES:
+                logger.warning("YImageWeb: image larger than %d bytes, not shown: %s",
+                               MAX_INLINE_IMAGE_BYTES, filename)
+                return ""
+            encoded = base64.b64encode(data).decode("ascii")
         except Exception:
             logger.warning("YImageWeb: cannot read image file: %s", filename)
             return ""
