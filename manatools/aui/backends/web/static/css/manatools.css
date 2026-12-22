@@ -45,6 +45,29 @@
     --mana-line-height: 1.5;
 }
 
+/* Dark scheme — colors only; spacing/radius/font stay inherited from :root.
+   Values harmonize with Bootstrap 5.3 dark (--bs-body-bg: #212529). */
+[data-bs-theme="dark"] {
+    --mana-bg-primary: #1a1d20;
+    --mana-bg-secondary: #212529;
+    --mana-bg-hover: #2b3035;
+    --mana-bg-active: #343a40;
+
+    --mana-text-primary: #dee2e6;
+    --mana-text-secondary: #adb5bd;
+    --mana-text-disabled: #6c757d;
+
+    --mana-border-color: #495057;
+    --mana-border-focus: #6ea8fe;
+
+    --mana-accent: #3d8bfd;
+    --mana-accent-hover: #6ea8fe;
+    --mana-accent-light: #1f3a5f;
+
+    --mana-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    --mana-shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.6);
+}
+
 /* ============================================
    Reset & Base
    ============================================ */
@@ -189,7 +212,8 @@ body {
 .mana-dialog-header {
     padding: var(--mana-spacing-sm) var(--mana-spacing-md);
     background: var(--mana-accent);
-    color: white;
+    /* White on the accent blue reads in both themes. */
+    color: var(--bs-white, #fff);
 }
 
 .mana-dialog-title {
@@ -209,7 +233,9 @@ body {
 
 .mana-dialog-warn .mana-dialog-header {
     background: var(--mana-warning);
-    color: var(--mana-text-primary);
+    /* The warning color is theme-invariant, so the text on it must stay
+       dark even when --mana-text-primary flips light in dark mode. */
+    color: var(--bs-dark, #212529);
 }
 
 /* ============================================
@@ -330,7 +356,7 @@ body {
 .mana-ypushbutton.mana-default {
     background: var(--mana-accent);
     border-color: var(--mana-accent);
-    color: white;
+    color: var(--bs-white, #fff);
 }
 
 .mana-ypushbutton.mana-default:hover:not(:disabled) {
@@ -735,8 +761,9 @@ body {
     border: 1px solid var(--mana-border-color);
     border-radius: var(--mana-radius);
     overflow: hidden;
-    /* Mail HTML assumes a light page: keep it readable in dark mode too. */
-    background: #fff;
+    /* Follows the page theme; the iframe content may still pick its own
+       scheme via color-scheme (see htmlviewweb.py). */
+    background: var(--bs-body-bg, #fff);
 }
 
 .mana-htmlview-frame {
@@ -744,7 +771,7 @@ body {
     width: 100%;
     min-height: 12rem;
     border: 0;
-    background: #fff;
+    background: var(--bs-body-bg, #fff);
 }
 
 .mana-yhtmlview.mana-disabled .mana-htmlview-frame {
@@ -943,8 +970,10 @@ body {
     fill: var(--mana-text-secondary);
 }
 
+/* Value text sits on the bar's own data color (same in both themes):
+   white with a dark halo keeps contrast on any bar, light or dark page. */
 .mana-chartbar-value-inside {
-    fill: #ffffff;
+    fill: var(--bs-white, #ffffff);
     paint-order: stroke;
     stroke: rgba(0, 0, 0, 0.45);
     stroke-width: 2px;
