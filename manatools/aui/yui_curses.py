@@ -167,6 +167,7 @@ class YApplicationCurses:
         self._logo = ""
         # Wayland: no-op for ncurses (terminal has no window manager class)
         self._desktop_file_name = ""
+        self._color_scheme = YColorScheme.System
         # Default directories: resolved via XDG, since the documents directory
         # name is locale-dependent and must not be hardcoded.
         self._default_documents_dir = documents_dir()
@@ -367,6 +368,31 @@ class YApplicationCurses:
         if dlg is None:
             return False
         return _curses_open_context_menu(dlg, items)
+
+    def setColorScheme(self, scheme):
+        """Request a color scheme: YColorScheme.System, Light or Dark.
+
+        Stored only for now: curses widgets draw on the terminal's own
+        colors. The planned ncurses restyle (semantic color roles) will
+        read colorScheme() as its theme selector.
+        """
+        if not isinstance(scheme, YColorScheme):
+            raise TypeError(f"scheme must be a YColorScheme, got {type(scheme).__name__}")
+        self._color_scheme = scheme
+
+    def colorScheme(self):
+        """The requested color scheme (YColorScheme); default System."""
+        return self._color_scheme
+
+    def effectiveColorScheme(self):
+        """The resolved scheme: YColorScheme.Light or Dark, never System.
+
+        Best effort: terminals rarely expose their background, so System
+        is assumed Dark (the common terminal default).
+        """
+        if self._color_scheme is not YColorScheme.System:
+            return self._color_scheme
+        return YColorScheme.Dark
 
     def busyCursor(self):
         """Set busy cursor (not applicable in ncurses)."""

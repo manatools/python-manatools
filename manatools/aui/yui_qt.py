@@ -103,6 +103,7 @@ class YApplicationQt:
         self._logo = ""
         # Wayland/Plasma: reverse-DNS ID matching the installed .desktop file name
         self._desktop_file_name = ""
+        self._color_scheme = YColorScheme.System
         try:
             self._logger = logging.getLogger(f"manatools.aui.qt.{self.__class__.__name__}")
         except Exception:
@@ -303,6 +304,46 @@ class YApplicationQt:
         if dlg is None:
             return False
         return _open_context_menu(dlg, items)
+
+    def setColorScheme(self, scheme):
+        """Request a color scheme: YColorScheme.System, Light or Dark.
+
+        Needs PySide6 >= 6.8 (QStyleHints.setColorScheme) to force a
+        scheme; on older versions the request is stored and logged only.
+        """
+        if not isinstance(scheme, YColorScheme):
+            raise TypeError(f"scheme must be a YColorScheme, got {type(scheme).__name__}")
+        self._color_scheme = scheme
+        app = QtWidgets.QApplication.instance()
+        hints = app.styleHints() if app else None
+        if hints is None or not hasattr(hints, "setColorScheme"):
+            self._logger.warning("QStyleHints.setColorScheme unavailable (PySide6 < 6.8); color scheme request stored only")
+            return
+        mapping = {
+            YColorScheme.System: QtCore.Qt.ColorScheme.Unknown,
+            YColorScheme.Light: QtCore.Qt.ColorScheme.Light,
+            YColorScheme.Dark: QtCore.Qt.ColorScheme.Dark,
+        }
+        try:
+            hints.setColorScheme(mapping[scheme])
+        except Exception:
+            self._logger.exception("setColorScheme failed")
+
+    def colorScheme(self):
+        """The requested color scheme (YColorScheme); default System."""
+        return self._color_scheme
+
+    def effectiveColorScheme(self):
+        """The resolved scheme: YColorScheme.Light or Dark, never System."""
+        if self._color_scheme is not YColorScheme.System:
+            return self._color_scheme
+        app = QtWidgets.QApplication.instance()
+        try:
+            if app and app.styleHints().colorScheme() == QtCore.Qt.ColorScheme.Dark:
+                return YColorScheme.Dark
+        except Exception:
+            pass
+        return YColorScheme.Light
 
     def busyCursor(self):
         """Set busy cursor (Qt backend)."""

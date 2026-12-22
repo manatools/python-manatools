@@ -100,6 +100,10 @@ class YApplicationGtk:
         self._logo = ""
         # Wayland: reverse-DNS ID matching the installed .desktop file name
         self._desktop_file_name = ""
+        self._color_scheme = YColorScheme.System
+        # the desktop's prefer-dark value before we ever touch it, so
+        # System can restore it; captured lazily on first setColorScheme
+        self._system_prefer_dark = None
         try:
             self._logger = logging.getLogger(f"manatools.aui.gtk.{self.__class__.__name__}")
         except Exception:
@@ -432,6 +436,79 @@ class YApplicationGtk:
         if dlg is None:
             return False
         return _open_context_menu(dlg, items)
+
+    def setColorScheme(self, scheme):
+        """Request a color scheme: YColorScheme.System, Light or Dark.
+
+        Uses Adw.StyleManager when libadwaita is available, otherwise the
+        gtk-application-prefer-dark-theme setting. Without libadwaita,
+        Light cannot override a dark desktop theme (best effort).
+        """
+        if not isinstance(scheme, YColorScheme):
+            raise TypeError(f"scheme must be a YColorScheme, got {type(scheme).__name__}")
+        self._color_scheme = scheme
+        # Preferred path: libadwaita style manager (can force both ways)
+        try:
+            import gi as _gi
+            _gi.require_version('Adw', '1')
+            from gi.repository import Adw
+            mgr = Adw.StyleManager.get_default()
+            mapping = {
+                YColorScheme.System: Adw.ColorScheme.DEFAULT,
+                YColorScheme.Light: Adw.ColorScheme.FORCE_LIGHT,
+                YColorScheme.Dark: Adw.ColorScheme.FORCE_DARK,
+            }
+            mgr.set_color_scheme(mapping[scheme])
+            return
+        except Exception:
+            pass
+        # Fallback: plain GTK prefer-dark flag
+        try:
+            settings = Gtk.Settings.get_default()
+            if settings is None:
+                self._logger.warning("No Gtk.Settings; color scheme request stored only")
+                return
+            if self._system_prefer_dark is None:
+                self._system_prefer_dark = bool(
+                    settings.props.gtk_application_prefer_dark_theme
+                )
+            if scheme is YColorScheme.System:
+                settings.props.gtk_application_prefer_dark_theme = self._system_prefer_dark
+            else:
+                settings.props.gtk_application_prefer_dark_theme = (
+                    scheme is YColorScheme.Dark
+                )
+        except Exception:
+            self._logger.exception("setColorScheme failed")
+
+    def colorScheme(self):
+        """The requested color scheme (YColorScheme); default System."""
+        return self._color_scheme
+
+    def effectiveColorScheme(self):
+        """The resolved scheme: YColorScheme.Light or Dark, never System."""
+        if self._color_scheme is not YColorScheme.System:
+            return self._color_scheme
+        try:
+            import gi as _gi
+            _gi.require_version('Adw', '1')
+            from gi.repository import Adw
+            if Adw.StyleManager.get_default().get_dark():
+                return YColorScheme.Dark
+            return YColorScheme.Light
+        except Exception:
+            pass
+        try:
+            settings = Gtk.Settings.get_default()
+            if settings is not None:
+                if settings.props.gtk_application_prefer_dark_theme:
+                    return YColorScheme.Dark
+                theme = settings.props.gtk_theme_name or ""
+                if "dark" in theme.lower():
+                    return YColorScheme.Dark
+        except Exception:
+            pass
+        return YColorScheme.Light
 
     def busyCursor(self):
         """Set busy cursor (GTK implementation)."""
