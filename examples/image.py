@@ -197,11 +197,15 @@ def test_image(backend_name=None):
         # Controls: AutoScale + Stretch flags + MinHeight presets
         ctrl = factory.createFrame(vbox, "Controls")
         ctrl_v = factory.createVBox(ctrl)
-        desc = factory.createLabel(ctrl_v, "Autoscale keeps aspect. Stretch H/V lets the widget expand in width/height. With AutoScale=ON, expansion preserves ratio.")
+        desc = factory.createLabel(ctrl_v, "AutoScale: fit the available area, aspect kept (scales up too).\n"
+                                   "Stretch H/V alone: fill that axis, deforming. All OFF: natural size.\n"
+                                   "ZeroSize: the image stops imposing its own size on the layout;\n"
+                                   "combine it with AutoScale or Stretch to use the space left over.")
         toggles = factory.createHBox(ctrl_v)
         chk_auto = factory.createCheckBox(toggles, "AutoScale", True)
         chk_h = factory.createCheckBox(toggles, "Stretch H", True)
         chk_v = factory.createCheckBox(toggles, "Stretch V", True)
+        chk_zero = factory.createCheckBox(toggles, "ZeroSize", False)
         mhbox = factory.createHBox(ctrl_v)
         btn_min6 = factory.createPushButton(factory.createLeft(mhbox), "MinHeight: 6")
         btn_min10 = factory.createPushButton(factory.createLeft(mhbox), "MinHeight: 10")
@@ -291,6 +295,13 @@ def test_image(backend_name=None):
                   except Exception:
                       pass
                   update_status("StretchV:")
+              elif wdg == chk_zero and reason == yui.YEventReason.ValueChanged:
+                  try:
+                      img.setZeroSize(yui.YUIDimension.YD_HORIZ, chk_zero.value())
+                      img.setZeroSize(yui.YUIDimension.YD_VERT, chk_zero.value())
+                  except Exception:
+                      pass
+                  update_status("ZeroSize:")
               elif wdg == btn_min6 and reason == yui.YEventReason.Activated:
                   try:
                       min_container.setMinHeight(6)
