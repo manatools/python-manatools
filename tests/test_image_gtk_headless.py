@@ -7,6 +7,10 @@ Needs a GDK display but no interaction; a headless one works:
     gtk4-broadwayd :5 &
     GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 python3 tests/test_image_gtk_headless.py
 
+Rendering is asynchronous, and under Broadway a state change needs several
+frames to reach the texture: every post-update check polls (wait_painted)
+instead of waiting a fixed time, so the test passes on Broadway and X11.
+
 Shows the image in a 300x100 window, renders the window to a texture and
 looks at what is painted:
 - natural size by default; a stretchable axis fills the area and deforms;
