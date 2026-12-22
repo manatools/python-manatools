@@ -13,7 +13,7 @@ Python-manatools
      manatools.services raises RuntimeError where systemd is not available; settings use
      %PROGRAMDATA% and %APPDATA%; icon themes are searched in MANATOOLS_ICON_PATH and the
      Python prefix, and tools/install-icon-theme.ps1 installs Breeze icons on Windows.
-   - added YDialog::activate()` to bring an open dialog to the foreground and focus it.
+   - Added YDialog::activate()` to bring an open dialog to the foreground and focus it.
    - YImage is now implemented on the web backend too, and scaling behaves the same on
      Qt, GTK and web: setAutoScale() fits the allocated area, up or down, keeping the
      aspect ratio, setStretchable() fills each axis on its own, and setZeroSize() lets
@@ -22,6 +22,7 @@ Python-manatools
      of leaving the previous image on screen, and theme icons are shown at 48 px on every
      backend. YImage setters now validate their arguments and raise TypeError instead of
      storing an unusable value.
+   - Added MUI.YUI.ui().screenSize() for any backends.
 
 0.99.5
    - Added YTable row activation with YEventReason.Activated via double-click or Enter across Qt, GTK, NCurses and Web backends.
