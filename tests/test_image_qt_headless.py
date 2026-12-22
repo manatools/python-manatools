@@ -137,6 +137,28 @@ def main():
         _, w = make(fx, name=name)
         check(f"construction: {label} shows nothing", painted(w) is None)
 
+    # Theme icons cannot be looked up offscreen, so the resolver is stubbed:
+    # a bare name yields a QIcon shipping several raster sizes.  The contract
+    # is that a theme icon still shows at THEME_ICON_SIZE_PX, not at its
+    # largest available size (GTK looks it up at 48, the web CSS sizes it).
+    import manatools.aui.backends.qt.imageqt as imageqt
+    big = QtGui.QPixmap(128, 128)
+    big.fill(QtGui.QColor(200, 30, 30))
+    small = QtGui.QPixmap(16, 16)
+    small.fill(QtGui.QColor(200, 30, 30))
+    multi = QtGui.QIcon()
+    multi.addPixmap(small)
+    multi.addPixmap(big)
+    real_resolve = imageqt._qt_resolve_icon
+    imageqt._qt_resolve_icon = lambda name: multi if name == "stub-theme-icon" else real_resolve(name)
+    try:
+        image, w = make(fx, name="stub-theme-icon")
+        check("theme icon: sizes available", len(multi.availableSizes()) >= 2, multi.availableSizes())
+        check("theme icon: natural size is 48 px, not the largest",
+              painted(w) == (48, 48), painted(w))
+    finally:
+        imageqt._qt_resolve_icon = real_resolve
+
     late = YImageQt(None, fx.wide)
     late.setImage(fx.tall)
     check("setImage before the widget exists", late.imageFileName() == fx.tall)
