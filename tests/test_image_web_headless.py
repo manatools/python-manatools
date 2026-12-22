@@ -157,6 +157,16 @@ def main():
     try:
         image = YImageWeb(None, big)
         check("large file: dropped above the cap", "<img" not in image.render(), image.render())
+        # The cap must hold on the read too: a file that grows past it after
+        # the stat() is still dropped.
+        real_stat = imageweb.os.stat
+        imageweb.os.stat = lambda f, *a, **kw: os.stat_result(
+            real_stat(f, *a, **kw)[:6] + (10,) + real_stat(f, *a, **kw)[7:])
+        try:
+            image = YImageWeb(None, big)
+            check("large file: cap enforced on the read", "<img" not in image.render(), image.render())
+        finally:
+            imageweb.os.stat = real_stat
     finally:
         imageweb.MAX_INLINE_IMAGE_BYTES = saved
 
@@ -172,6 +182,21 @@ def main():
         os.utime(fx.wide, (0, 0))           # same path, new mtime
         image.render()
         check("cache keyed on the file, not the path", len(encodes) == 1, encodes)
+
+        # A replacement with the same path, size and mtime is a new inode:
+        # the cache must re-encode it.
+        encodes.clear()
+        st = os.stat(fx.wide)
+        swap = fx.wide + ".swap"
+        with open(fx.wide, "rb") as fh:
+            data = fh.read()
+        with open(swap, "wb") as fh:
+            fh.write(data[:-3] + bytes(3))   # same size, other bytes
+        os.utime(swap, ns=(st.st_atime_ns, st.st_mtime_ns))
+        os.replace(swap, fx.wide)
+        replaced = image.render()
+        check("cache misses a same-size same-mtime replacement",
+              len(encodes) == 1 and replaced != again, encodes)
     finally:
         imageweb.base64.b64encode = real_encode
 
