@@ -533,7 +533,7 @@ def _document(body: str, allow_remote: bool) -> str:
     return ('<!DOCTYPE html><html><head><meta charset="utf-8">'
             f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
             '<meta name="referrer" content="no-referrer">'
-            '<style>html{color-scheme:light}'
+            '<style>html{color-scheme:light dark}'
             'body{margin:8px;overflow-wrap:anywhere}'
             'img{max-width:100%;height:auto}</style>'
             f'</head><body>{body}</body></html>')
