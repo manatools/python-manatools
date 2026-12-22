@@ -83,6 +83,21 @@ def painted(win):
     return (round((max(xs) - min(xs) + 1) / scale), round((max(ys) - min(ys) + 1) / scale))
 
 
+def wait_painted(win, expected, timeout=5.0):
+    """Iterate the main loop until painted(win) == *expected*; return the last value.
+
+    Rendering is asynchronous: under Broadway (and on a loaded X11) a state
+    change takes several frames to reach the texture, so a single fixed wait
+    is flaky.  Polling keeps the checks deterministic on every GDK backend.
+    """
+    end = time.monotonic() + timeout
+    value = painted(win)
+    while value != expected and time.monotonic() < end:
+        iterate(0.1)
+        value = painted(win)
+    return value
+
+
 def host(image, size=(300, 100)):
     image._create_backend_widget()
     picture = image.get_backend_widget()
@@ -135,16 +150,14 @@ def main():
     image, win, pic = make(fx, auto=True)
     check("autoscale: scales up, aspect kept", painted(win) == (200, 100), painted(win))
     image.setAutoScale(False)
-    iterate()
-    check("autoscale off: natural size again", painted(win) == (40, 20), painted(win))
+    check("autoscale off: natural size again", wait_painted(win, (40, 20)) == (40, 20), painted(win))
 
     image, win, pic = make(fx, zero=(H, V))
     check("zero size: no preferred size", size(pic) == (0, 0) and painted(win) is None, (size(pic), painted(win)))
     check("zero size: getters", image.hasZeroSize(H) and image.hasZeroSize(V))
     image.setZeroSize(H, False)
     image.setZeroSize(V, False)
-    iterate()
-    check("zero size off: natural size back", painted(win) == (40, 20), (painted(win), size(pic)))
+    check("zero size off: natural size back", wait_painted(win, (40, 20)) == (40, 20), (painted(win), size(pic)))
     _, win, pic = make(fx, stretch=(H, V), zero=(H, V))
     check("zero size + stretch: fills the area", painted(win) == (300, 100), painted(win))
 
@@ -157,19 +170,18 @@ def main():
 
     image, win, pic = make(fx)
     image.setImage(fx.tall)
-    iterate()
-    check("setImage: other file", painted(win) == (10, 30) and image.imageFileName() == fx.tall, painted(win))
+    check("setImage: other file", wait_painted(win, (10, 30)) == (10, 30)
+          and image.imageFileName() == fx.tall, painted(win))
     for label, name in (("missing file", fx.missing), ("empty name", ""),
                         ("unknown icon name", "mana-no-such-icon"), ("corrupt file", fx.corrupt)):
         image.setImage(fx.tall)
         iterate(0.15)
         image.setImage(name)
         iterate(0.15)
-        check(f"setImage: {label} clears", pic.get_paintable() is None and painted(win) is None
+        check(f"setImage: {label} clears", pic.get_paintable() is None and wait_painted(win, None) is None
               and image.imageFileName() == name, (pic.get_paintable(), painted(win)))
     image.setImage(fx.wide)
-    iterate()
-    check("setImage: shows again after a failure", painted(win) == (40, 20), painted(win))
+    check("setImage: shows again after a failure", wait_painted(win, (40, 20)) == (40, 20), painted(win))
 
     for label, name in (("missing file", fx.missing), ("corrupt file", fx.corrupt), ("empty name", "")):
         _, win, pic = make(fx, name=name)
