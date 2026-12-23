@@ -315,8 +315,11 @@ class YApplicationQt:
             raise TypeError(f"scheme must be a YColorScheme, got {type(scheme).__name__}")
         self._color_scheme = scheme
         app = QtWidgets.QApplication.instance()
-        hints = app.styleHints() if app else None
-        if hints is None or not hasattr(hints, "setColorScheme"):
+        if app is None:
+            self._logger.debug("setColorScheme: no QApplication yet; request stored only")
+            return
+        hints = app.styleHints()
+        if not hasattr(hints, "setColorScheme"):
             self._logger.warning("QStyleHints.setColorScheme unavailable (PySide6 < 6.8); color scheme request stored only")
             return
         mapping = {
