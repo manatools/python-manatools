@@ -116,6 +116,9 @@ def make_dialog(keys=()):
     """An open dialog reading *keys*, with drawing replaced by a counter."""
     dlg = YDialogCurses()
     dlg._is_open = True
+    # open() normally starts the event queue; this fake open must too, or
+    # every queued input is rejected and waitForEvent only ever times out.
+    dlg._open_event_queue()
     dlg._backend_widget = FakeWindow(keys)
     dlg.draws = 0
 
