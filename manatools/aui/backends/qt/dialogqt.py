@@ -545,9 +545,16 @@ class YDialogQt(YSingleChildContainerWidget):
 
         try:
             hint = self._qwidget.minimumSizeHint()
+            pref = self._qwidget.sizeHint()
             if hint is not None and hint.isValid():
                 target_w = max(int(hint.width()), int(declared_w))
                 target_h = max(int(hint.height()), int(declared_h))
+                # The preferred size is the content size adjustSize() already
+                # produced; the minimum alone under-reserves height-for-width
+                # children (e.g. an auto-scaled banner image).
+                if pref is not None and pref.isValid():
+                    target_w = max(target_w, int(pref.width()))
+                    target_h = max(target_h, int(pref.height()))
                 self._qwidget.resize(target_w, target_h)
                 self._logger.debug("Applied popup size from sizeHint/min: %sx%s", target_w, target_h)
         except Exception:
