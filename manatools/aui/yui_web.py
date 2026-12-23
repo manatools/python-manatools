@@ -7,6 +7,7 @@ User interaction is handled via WebSocket for real-time communication.
 
 import logging
 import os
+from typing import Optional, Tuple
 from .yui_common import (
     YDialogType,
     YDialogColorMode,
@@ -46,6 +47,10 @@ class YUIWeb:
 
     def yApp(self):
         return self._application
+
+    def screenSize(self) -> Optional[Tuple[int, int]]:
+        """Return None because browser viewport dimensions are not desktop geometry."""
+        return None
 
     def shutdown(self):
         """Close every open dialog and stop the HTTP/WebSocket server.

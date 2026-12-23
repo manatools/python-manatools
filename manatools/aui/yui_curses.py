@@ -8,6 +8,7 @@ import sys
 import os
 import time
 import logging
+from typing import Optional, Tuple
 from .yui_common import *
 from .backends.curses import *
 from .backends.curses.commoncurses import _curses_open_context_menu
@@ -116,6 +117,38 @@ class YUICurses:
     
     def yApp(self):
         return self._application
+
+    def screenSize(self) -> Optional[Tuple[int, int]]:
+        """Return terminal dimensions in pixels using AUI's approximate cell metrics.
+
+        Curses exposes terminal cells, not font pixel dimensions, so this uses
+        the same nominal 8x16-pixel cell size as the ncurses dialog backend.
+        """
+        stdscr = getattr(self, "_stdscr", None)
+        if stdscr is None:
+            logging.getLogger(__name__).warning(
+                "Unable to determine ncurses terminal size: screen is not initialized")
+            return None
+
+        try:
+            rows, columns = stdscr.getmaxyx()
+        except curses.error:
+            logging.getLogger(__name__).warning(
+                "Unable to read ncurses terminal size", exc_info=True)
+            return None
+
+        if rows <= 0 or columns <= 0:
+            logging.getLogger(__name__).warning(
+                "Unable to determine ncurses terminal size: invalid dimensions %r x %r",
+                columns, rows)
+            return None
+
+        cell_width = YDialogCurses._CELL_WIDTH_PX
+        cell_height = YDialogCurses._CELL_HEIGHT_PX
+        logging.getLogger(__name__).debug(
+            "Approximating ncurses pixel dimensions with AUI cell metrics (%d x %d pixels)",
+            cell_width, cell_height)
+        return int(columns * cell_width), int(rows * cell_height)
 
 class YApplicationCurses:
     def __init__(self):

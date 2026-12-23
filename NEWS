@@ -13,7 +13,8 @@ Python-manatools
      manatools.services raises RuntimeError where systemd is not available; settings use
      %PROGRAMDATA% and %APPDATA%; icon themes are searched in MANATOOLS_ICON_PATH and the
      Python prefix, and tools/install-icon-theme.ps1 installs Breeze icons on Windows.
-   - added YDialog::activate()` to bring an open dialog to the foreground and focus it.
+   - Added YDialog::activate()` to bring an open dialog to the foreground and focus it.
+   - Added MUI.YUI.ui().screenSize() for any backends.
    - YTable cells now render their icon (YTableCell.iconName()) on Qt, GTK and Web;
      ignored on NCurses (Matteo Pasotti)
 
