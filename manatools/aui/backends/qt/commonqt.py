@@ -55,7 +55,7 @@ def _resolve_icon(icon_name):
         # and must NOT be probed on disk — the CWD may contain a launcher
         # script with the same name (e.g. isodumper/isodumper), which would
         # cause QIcon to silently load a binary file instead of the theme icon.
-        is_file_path = os.path.isabs(icon_name) or os.sep in icon_name
+        is_file_path = looks_like_file_path(icon_name)
         try:
             if is_file_path:
                 if os.path.isfile(icon_name):

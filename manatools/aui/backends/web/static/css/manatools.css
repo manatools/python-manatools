@@ -1442,6 +1442,50 @@ body.mana-dragging-row * { cursor: row-resize !important; user-select: none !imp
     display: block;
 }
 
+/* Theme icon at its natural size (an SVG has no pixel size of its own). */
+.mana-yimage-icon {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+}
+
+/* setAutoScale(): fit the allocated area, aspect ratio preserved.
+   height:auto (not max-height:100%): against a parent without a definite
+   height, percentage max-height collapses the image in Gecko/Blink. */
+.mana-yimage-fit {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+}
+
+/* Stretchable on both axes: fill the allocated area, deforming freely. */
+.mana-yimage-fill {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    object-fit: fill;
+}
+
+/* Stretchable on one axis: the other one follows the aspect ratio. */
+.mana-yimage-fill-w {
+    width: 100%;
+}
+
+.mana-yimage-fill-h {
+    height: 100%;
+    width: auto;
+    min-height: 0;
+}
+
+.mana-yimage-zero-w {
+    max-width: 100%;
+}
+
+.mana-yimage-zero-h {
+    max-height: 100%;
+}
+
 /* ============================================
    Utilities
    ============================================ */

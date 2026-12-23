@@ -253,6 +253,12 @@ def broadcast_attr_updates(widget, updates) -> bool:
 # Bare XDG icon names accepted by the /icon/<name> route (same rule as server.py).
 _ICON_NAME_RE = re.compile(r'^[a-zA-Z0-9_\-]+$')
 
+# A file is inlined in the page as a data URI, so its bytes are carried by
+# every render and by every update pushed to every connected page (base64
+# costs a third more).  Past this size the image is dropped, as the sanitizer
+# does with inline mail images: the page stays usable instead of stalling.
+MAX_INLINE_IMAGE_BYTES = 8 * 1024 * 1024
+
 
 def resolve_image_src(filename: str) -> str:
     """Return a browser-usable ``src`` for an image file or icon name, or ''.
@@ -262,7 +268,7 @@ def resolve_image_src(filename: str) -> str:
     1. A URL (http/https/data) is used as-is.
     2. A filesystem path (absolute or containing a path separator) is read
        and inlined as a base64 data URI, so the browser never touches the
-       filesystem.
+       filesystem.  Files over MAX_INLINE_IMAGE_BYTES are dropped.
     3. A bare icon name, optional extension stripped, maps to the
        ``/icon/<name>`` route (XDG icon theme lookup).
 
@@ -283,7 +289,14 @@ def resolve_image_src(filename: str) -> str:
                 mime, _ = mimetypes.guess_type(filename)
                 mime = mime or "image/png"
                 with open(filename, "rb") as fh:
-                    encoded = base64.b64encode(fh.read()).decode("ascii")
+                    # The cap is enforced on the read itself: the file can
+                    # grow between a stat() and the read.
+                    data = fh.read(MAX_INLINE_IMAGE_BYTES + 1)
+                if len(data) > MAX_INLINE_IMAGE_BYTES:
+                    logger.warning("image larger than %d bytes, not shown: %s",
+                                   MAX_INLINE_IMAGE_BYTES, filename)
+                    return ""
+                encoded = base64.b64encode(data).decode("ascii")
                 return f"data:{mime};base64,{encoded}"
             except Exception:
                 logger.warning("cannot read image file: %s", filename)
