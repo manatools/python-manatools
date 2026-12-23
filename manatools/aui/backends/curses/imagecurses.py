@@ -41,6 +41,8 @@ class YImageCurses(YWidget):
         return self._imageFileName
 
     def setImage(self, imageFileName):
+        """Show *imageFileName*; a name that is not a string raises TypeError."""
+        check_image_name(imageFileName)
         try:
             # Compute the old derived name BEFORE updating the stored filename.
             old_derived = os.path.basename(self._imageFileName) if self._imageFileName else ""
@@ -56,16 +58,27 @@ class YImageCurses(YWidget):
         return bool(self._auto_scale)
 
     def setAutoScale(self, on=True):
+        check_bool(on, "on")
         try:
-            self._auto_scale = bool(on)
+            self._auto_scale = on
         except Exception:
             self._logger.exception("setAutoScale failed")
 
     def hasZeroSize(self, dim):
+        check_dimension(dim)
         return bool(self._zero_size.get(dim, False))
 
     def setZeroSize(self, dim, zeroSize=True):
-        self._zero_size[dim] = bool(zeroSize)
+        check_dimension(dim)
+        check_bool(zeroSize, "zeroSize")
+        self._zero_size[dim] = zeroSize
+
+    def setStretchable(self, dim, new_stretch):
+        # Same validation as the other backends; the flag is read by the
+        # layout, there is nothing to re-render here.
+        check_dimension(dim)
+        check_bool(new_stretch, "new_stretch")
+        super().setStretchable(dim, new_stretch)
 
     def _create_backend_widget(self):
         try:
@@ -80,6 +93,10 @@ class YImageCurses(YWidget):
             return
         try:
             if width <= 0 or height <= 0:
+                return
+            # setZeroSize(): the placeholder asks for no room in that axis
+            if (self.hasZeroSize(YUIDimension.YD_HORIZ)
+                    or self.hasZeroSize(YUIDimension.YD_VERT)):
                 return
             # draw a box using box-drawing unicode characters
             try:
