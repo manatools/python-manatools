@@ -2,10 +2,10 @@
 
 """Color scheme demo: switch between System, Light and Dark at runtime.
 
-Pick a scheme in the combo box and press Apply: the application re-skins
-live (where the backend can) and the label shows what the scheme resolved
-to.  On the web backend, System follows the browser preference and the
-resolved value is reported back by the page.
+Pick a scheme in the combo box: the application re-skins live on the
+selection change (where the backend can) and the label shows what the
+scheme resolved to.  On the web backend, System follows the browser
+preference and the resolved value is reported back by the page.
 
 Run with a backend name or MUI_BACKEND:
     python3 examples/colorscheme.py web|qt|gtk|ncurses
@@ -42,11 +42,10 @@ def test_colorscheme(backend_name=None):
         factory.createLabel(vbox, f"Backend: {backend.value}")
 
         schemes = [YColorScheme.System, YColorScheme.Light, YColorScheme.Dark]
-        hbox = factory.createHBox(vbox)
-        combo = factory.createComboBox(hbox, "Scheme:")
+        combo = factory.createComboBox(vbox, "Scheme:")
         for scheme in schemes:
             combo.addItem(yui.YItem(scheme.name, scheme is app.colorScheme()))
-        apply_btn = factory.createPushButton(hbox, "&Apply")
+        combo.setNotify(True)
 
         status = factory.createLabel(
             vbox, f"Current: {app.colorScheme().name} "
@@ -69,12 +68,13 @@ def test_colorscheme(backend_name=None):
             w = ev.widget()
             if w is quit_btn:
                 break
-            if w is apply_btn:
+            if w is combo:
                 chosen = YColorScheme[combo.value()]
-                app.setColorScheme(chosen)
-                update_status()
-                print(f"Applied: {chosen.name} -> "
-                      f"effective {app.effectiveColorScheme().name}")
+                if chosen is not app.colorScheme():
+                    app.setColorScheme(chosen)
+                    update_status()
+                    print(f"Applied: {chosen.name} -> "
+                          f"effective {app.effectiveColorScheme().name}")
 
         print(f"Final scheme: {app.colorScheme().name} "
               f"(effective: {app.effectiveColorScheme().name})")
