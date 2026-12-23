@@ -159,6 +159,18 @@ def main():
     finally:
         imageqt._qt_resolve_icon = real_resolve
 
+    # the isodumper pattern: auto-scaled image inside an alignment container
+    # keeps its natural size and height-for-width, instead of expanding
+    image, w = make(fx, auto=True)
+    check("autoscale: height-for-width", w.hasHeightForWidth() and w.heightForWidth(20) == 10,
+          (w.hasHeightForWidth(), w.heightForWidth(20)))
+    check("autoscale: hfw capped at natural height", w.heightForWidth(4000) == 20, w.heightForWidth(4000))
+    check("autoscale: preferred hint is the natural size", w.sizeHint() == QtCore.QSize(40, 20), w.sizeHint())
+    check("autoscale: policy is Preferred, not Expanding",
+          w.sizePolicy().horizontalPolicy() == QtWidgets.QSizePolicy.Policy.Preferred
+          and w.sizePolicy().verticalPolicy() == QtWidgets.QSizePolicy.Policy.Preferred,
+          w.sizePolicy())
+
     late = YImageQt(None, fx.wide)
     late.setImage(fx.tall)
     check("setImage before the widget exists", late.imageFileName() == fx.tall)
