@@ -68,6 +68,15 @@ class YImageQt(YWidget):
         except Exception:
             self._logger.exception("setImage failed")
 
+    def _natural_size(self):
+        """Natural (source) size in px: pixmap size, icon size, or 0x0."""
+        pm = getattr(self, "_pixmap", None)
+        if isinstance(pm, QtGui.QPixmap) and not pm.isNull():
+            return pm.width(), pm.height()
+        if getattr(self, "_qicon", None) is not None:
+            return getattr(self, "_icon_natural", None) or (THEME_ICON_SIZE_PX, THEME_ICON_SIZE_PX)
+        return 0, 0
+
     def _load_source(self, imageFileName):
         """Set _qicon or _pixmap, and _aspect_ratio, from *imageFileName*."""
         # Common Qt helper first: theme icon or file.
@@ -90,6 +99,15 @@ class YImageQt(YWidget):
                         size = max(sizes, key=lambda sz: sz.width() * sz.height())
                 except Exception:
                     size = None
+                if size is None:
+                    # An SVG icon reports no raster sizes: the file knows its
+                    # intrinsic size (QImageReader reads the header only).
+                    try:
+                        read = QtGui.QImageReader(imageFileName).size()
+                        if read.isValid() and read.width() > 0 and read.height() > 0:
+                            size = read
+                    except Exception:
+                        size = None
             # A file that is no image gives an icon that paints nothing.
             probe = ico.pixmap(size if size is not None
                                else QtCore.QSize(THEME_ICON_SIZE_PX, THEME_ICON_SIZE_PX))
@@ -156,11 +174,18 @@ class YImageQt(YWidget):
 
                     Stretchable dimensions report 0 so the layout can freely
                     allocate space to this widget.
+
+                    Auto-scale reports the source's natural size, never the
+                    currently shown pixmap: the shown pixmap follows the
+                    allocation, and hinting it back would feed the layout its
+                    own output (grow loop inside an alignment container).
                     """
                     owner = self._owner
-                    base_hint = super().sizeHint()
-                    width, height = base_hint.width(), base_hint.height()
-                    if not owner._auto_scale:
+                    if owner._auto_scale:
+                        width, height = owner._natural_size()
+                    else:
+                        base_hint = super().sizeHint()
+                        width, height = base_hint.width(), base_hint.height()
                         if owner.stretchable(YUIDimension.YD_HORIZ):
                             width = 0
                         if owner.stretchable(YUIDimension.YD_VERT):
@@ -171,6 +196,30 @@ class YImageQt(YWidget):
                     if owner.hasZeroSize(YUIDimension.YD_VERT):
                         height = 0
                     return QtCore.QSize(width, height)
+
+                def hasHeightForWidth(self) -> bool:
+                    return bool(self._owner._auto_scale)
+
+                def heightForWidth(self, width: int) -> int:
+                    """Height the image needs at *width*, aspect ratio kept.
+
+                    Lets layouts reserve real vertical room for an auto-scaled
+                    image instead of treating its minimum (0) as enough —
+                    without it the enclosing dialog's initial size collapses.
+                    """
+                    owner = self._owner
+                    if not owner._auto_scale or width <= 0:
+                        return -1
+                    try:
+                        ratio = max(0.0001, float(owner._aspect_ratio))
+                    except Exception:
+                        return -1
+                    nat_w, nat_h = owner._natural_size()
+                    if nat_w <= 0 or nat_h <= 0:
+                        return -1
+                    # never ask for more than the natural height: wider
+                    # allocations centre the image instead of growing it
+                    return min(nat_h, max(1, round(width / ratio)))
 
                 def minimumSizeHint(self) -> QtCore.QSize:
                     """Return the minimum recommended size for the widget.
@@ -211,10 +260,15 @@ class YImageQt(YWidget):
                 return
             
             if self._auto_scale:
-                self._backend_widget.setScaledContents(False)                
-                # When auto-scaling, maintain aspect ratio by default
-                self._backend_widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding, 
-                                QtWidgets.QSizePolicy.Policy.Expanding)
+                self._backend_widget.setScaledContents(False)
+                # When auto-scaling, maintain aspect ratio by default.
+                # Preferred (not Expanding): fills free space in a plain box,
+                # but keeps the natural-size hint inside an alignment
+                # container (createLeft etc.), matching GTK.
+                sp = QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred,
+                                           QtWidgets.QSizePolicy.Policy.Preferred)
+                sp.setHeightForWidth(True)
+                self._backend_widget.setSizePolicy(sp)
             else:
                 self._backend_widget.setScaledContents(True)
                 # Respect stretch flags; in autoscale allow height-for-width by not fixing vertical
