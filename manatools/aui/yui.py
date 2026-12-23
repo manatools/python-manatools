@@ -317,6 +317,11 @@ class YUI:
         if cls._instance is None:
             cls.ui()  # This will detect the backend
         return cls._backend
+
+    @classmethod
+    def backend_name(cls) -> str:
+        """Return the active backend name as a string."""
+        return cls.backend().value
     
     @classmethod
     def widgetFactory(cls):

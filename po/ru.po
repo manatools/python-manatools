@@ -28,30 +28,30 @@ msgstr ""
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "Arrows=Move ENTER=Activate"
-msgstr ""
+msgstr "Стрелки=Переместить ENTER=Активировать"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:119
 msgid "↑↓←→=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓←→=Переместить ENTER=Активировать"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:98
 msgid "Up/Down=Move ENTER=Activate"
-msgstr ""
+msgstr "Вверх/Вниз=Переместить ENTER=Активировать"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:120
 #: manatools/aui/backends/curses/chartpiecurses.py:99
 msgid "↑↓=Move ENTER=Activate"
-msgstr ""
+msgstr "↑↓=Переместить ENTER=Активировать"
 
 #: manatools/aui/backends/curses/chartbarcurses.py:184
 #: manatools/aui/backends/curses/chartpiecurses.py:146
 msgid "No data"
-msgstr ""
+msgstr "Нет данных"
 
 #: manatools/aui/backends/curses/chartgaugecurses.py:116
 msgid "ENTER=Activate"
-msgstr ""
+msgstr "ENTER=Активировать"
 
 #: manatools/aui/backends/curses/checkboxcurses.py:144
 #: manatools/aui/backends/curses/checkboxframecurses.py:253
@@ -101,11 +101,11 @@ msgstr "F10=Выйти"
 
 #: manatools/aui/backends/curses/dialogcurses.py:344
 msgid "F1=Help"
-msgstr ""
+msgstr "F1=Справка"
 
 #: manatools/aui/backends/curses/dialogcurses.py:350
 msgid "F2=Menu"
-msgstr ""
+msgstr "F2=Меню"
 
 #: manatools/aui/backends/curses/dialogcurses.py:365
 msgid "Focus"
@@ -230,19 +230,3 @@ msgstr "Диалог справки"
 #: manatools/ui/helpdialog.py:90
 msgid "Quit"
 msgstr "Выйти"
-
-#~ msgid "directory containing localization strings (developer only)"
-#~ msgstr ""
-#~ "каталог, содержащий локализованные строки (только для разработчиков)"
-
-#~ msgid "show application version and exit"
-#~ msgstr "показать версию программы и выйти"
-
-#~ msgid "start using Gtk backend"
-#~ msgstr "запустить через Gtk-бэкенд"
-
-#~ msgid "start using Qt backend"
-#~ msgstr "запустить через Qt-бэкенд"
-
-#~ msgid "start using ncurses backend"
-#~ msgstr "запустить через ncurses-бэкенд"

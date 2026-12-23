@@ -28,7 +28,16 @@ ui  = YUI.ui()          # YUI singleton (also: YUI_ui())
 app = YUI.app()         # backend application object
 # aliases: YUI.application(), YUI.yApp()
 factory = ui.widgetFactory()
+backend_name = YUI.backend_name()  # "qt", "gtk", "ncurses", or "web"
+screen_size = ui.screenSize()      # (width, height), or None
 ```
+
+`screenSize()` returns the available primary-screen dimensions for graphical
+backends when they can be determined. For NCurses it returns terminal columns
+and rows converted to pixels using the AUI's nominal 8x16-pixel cell metrics.
+This NCurses value is approximate because curses does not expose terminal font
+pixel dimensions. For Web it returns `None` because the browser viewport is
+not desktop screen geometry.
 
 ### NCurses shutdown
 
@@ -1699,25 +1708,25 @@ factory.createImage(parent,
                      fallBackName: str = None) -> YWidget
 ```
 
-Displays an image on GUI backends (GTK4, Qt6). On the NCurses backend, where pixel rendering is not possible, a decorative box frame is drawn instead with a short label inside.
+Displays an image on the GTK4, Qt6 and web backends. On the NCurses backend, where pixel rendering is not possible, a decorative box frame is drawn instead with a short label inside.
 
 | Parameter | Description |
 |---|---|
 | `imageFileName` | Absolute path to an image file **or** a freedesktop theme icon name (e.g. `"dialog-warning"`, `"application-exit"`). |
-| `fallBackName` | *(optional)* Text shown centred inside the NCurses placeholder frame. When omitted the basename of `imageFileName` is used. Ignored by GUI backends. |
+| `fallBackName` | *(optional)* Text standing in for the image: shown centred inside the NCurses placeholder frame (the basename of `imageFileName` when omitted) and used as the alternative text of the image on web. It is never tried as an image name. Ignored by GTK4 and Qt6. |
 
 #### Stretching and scaling
 
-Two independent mechanisms control how the image fills its allocated space:
+By default the image is shown at its natural size (a theme icon at the theme's size: 48 px on GTK4 and web). Two mechanisms change that:
 
-**`setStretchable(dim, True)`** — marks the widget as willing to expand in the given dimension. The layout manager gives the widget all available space in that axis (equivalent to `hexpand`/`vexpand` in GTK4 and `QSizePolicy.Expanding` in Qt6). The image is then **scaled to fill the allocated area**, respecting each axis independently. Calling it on both axes produces a fully-stretched image that deforms freely.
+**`setStretchable(dim, True)`** — marks the widget as willing to expand in the given dimension. The layout manager gives the widget all available space in that axis (equivalent to `hexpand`/`vexpand` in GTK4 and `QSizePolicy.Expanding` in Qt6). The image is then **scaled to fill the allocated area**, each axis on its own: the stretched axis fills the area, the other one keeps the natural size. Calling it on both axes produces a fully-stretched image that deforms freely.
 
-**`setAutoScale(True)`** — equivalent to setting both axes stretchable but with a **preserved aspect ratio**. The image is scaled to fit within the allocated area (width × height) using the intrinsic aspect ratio. This is the recommended mode for banners or logos.
+**`setAutoScale(True)`** — the widget takes the available space on both axes and the image is scaled, up or down, to fit within it with a **preserved aspect ratio**. This is the recommended mode for banners or logos.
 
 ```python
 img = factory.createImage(vbox, "/usr/share/myapp/logo.png")
 
-# Fill available width, deform height to match:
+# Fill the available area, deforming the image:
 img.setStretchable(YUIDimension.YD_HORIZ, True)
 img.setStretchable(YUIDimension.YD_VERT, True)
 
@@ -1730,6 +1739,13 @@ img.setStretchable(YUIDimension.YD_VERT, False)
 img.setAutoScale(False)
 ```
 
+**`setZeroSize(dim, True)`** — the image reports no preferred size in that dimension, so it does not impose its own size on the layout. Alone it makes the image take no room; combine it with `setStretchable()` or a layout weight to let the image use whatever space the other widgets leave.
+
+```python
+img.setZeroSize(dim, zeroSize: bool = True)
+img.hasZeroSize(dim) -> bool
+```
+
 #### Replacing the image at runtime
 
 ```python
@@ -1738,13 +1754,28 @@ img.imageFileName() -> str   # current source path / icon name
 img.autoScale()     -> bool
 ```
 
+A name that cannot be loaded — a missing file, a file that is no image, an unknown theme icon, the empty string — clears the widget; the previous image does not stay on screen. `imageFileName()` returns the name as given.
+
+#### Invalid arguments
+
+Every setter validates its arguments and raises before changing anything, so a wrong value is reported instead of being stored and silently ignored:
+
+| Call | Raises |
+|---|---|
+| `setImage(x)` with a non-`str` (`None`, an int, `bytes`, a bool) | `TypeError` |
+| `setAutoScale(x)`, `setZeroSize(dim, x)`, `setStretchable(dim, x)` with a non-`bool` | `TypeError` |
+| `setZeroSize(dim, …)`, `hasZeroSize(dim)`, `setStretchable(dim, …)` with a `dim` that is not a `YUIDimension` | `TypeError` |
+
+The empty string is valid: it clears the image.
+
 #### Backend-specific notes
 
 | Backend | Behaviour |
 |---|---|
-| **GTK4** | Uses `Gtk.Image` backed by `GdkPixbuf`. Theme icons are resolved via `Gio.ThemedIcon`. Scaling is applied on every GTK size-allocate signal so the image always fills its allocation when stretchable. `do_measure` returns `minimum = 0` on stretchable axes, ensuring GTK layouts can freely expand the widget. |
-| **Qt6** | Uses a `QLabel` subclass. Stretching is applied in `resizeEvent` so the image always tracks the label's allocated size. No hardcoded minimum size is enforced — the widget sizes to its natural pixmap dimensions when not stretchable, and expands freely when `setStretchable` or `setAutoScale` is used. |
-| **NCurses** | No pixel rendering. A Unicode box is drawn at the widget's character-cell allocation. The `fallBackName` text (or image basename) is displayed centred inside the frame. |
+| **GTK4** | Uses a `Gtk.Picture`: files are loaded as a `Gdk.Texture`, theme icons through `Gtk.IconTheme`. Scaling follows the allocation (`ContentFit` `FILL` when stretchable, `CONTAIN` with auto-scale). |
+| **Qt6** | Uses a `QLabel` subclass. Scaling is applied in `resizeEvent` so the image always tracks the label's allocated size. Under a platform without an icon theme (e.g. `offscreen`) theme icon names are not found. |
+| **Web** | An `<img>` in a `<div>`. A file is inlined in the page as a data URI, up to `imageweb.MAX_INLINE_IMAGE_BYTES` (8 MB) — a larger file is not shown, since its bytes travel with every page and every update; a theme icon is fetched from `/icon/<name>`. Scaling is done in CSS, which sizes the height from the width: when only the horizontal axis is stretchable the height follows the aspect ratio instead of keeping the natural size, and an auto-scaled image in a box without a fixed height fills the width. An unknown theme icon leaves an empty 48 px box. |
+| **NCurses** | No pixel rendering. A Unicode box is drawn at the widget's character-cell allocation. The `fallBackName` text (or image basename) is displayed centred inside the frame. `setZeroSize()` hides the placeholder; `setAutoScale()` is stored only. |
 
 #### NCurses `fallBackName` usage
 
@@ -2040,7 +2071,7 @@ if app.isTextMode():
 | File dialogs | Gtk.FileDialog (GTK 4.10+) | QFileDialog | In-terminal overlay |
 | `busyCursor()` | Best-effort | QApplication override cursor | No-op |
 | `createPaned` divider | Gtk.Paned (idle-deferred) | QSplitter | Simulated in chars |
-| `createImage` | Full image rendering (GdkPixbuf; scales on size-allocate when stretchable) | Full image rendering (QLabel+QPixmap; scales on resizeEvent when stretchable) | Unicode box frame with `fallBackName` text |
+| `createImage` | Full image rendering (`Gtk.Picture`; scales with the allocation when stretchable) | Full image rendering (QLabel+QPixmap; scales on resizeEvent when stretchable) | Unicode box frame with `fallBackName` text |
 | `createRichText` | HTML via WebKit / Gtk.Label | QTextBrowser | Plain text fallback |
 | `createHtmlView` | WebKitGTK 6.0, else Pango label | QtWebEngine, else QTextBrowser | Flattened text with link navigation |
 | `createChartPie` | cairo on Gtk.DrawingArea | QPainter | Bar list (one row per slice) |
