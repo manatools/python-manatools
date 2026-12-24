@@ -1652,6 +1652,13 @@ cell.checked()       -> bool   # False when not a checkbox cell
 cell.setChecked(val: bool = True)
 ```
 
+A cell with an icon name shows the icon before its label, in a non-checkbox
+column. The name is resolved by the backend's common image loader: a theme
+icon name (`"folder"`) or an image file path. Qt, GTK and web render it;
+ncurses ignores it. On web a file path is inlined in the page as a data URI,
+once per row using it, so prefer theme icon names for large tables. After
+`setIconName()` on a cell of a shown table call `rebuildTable()`.
+
 ### 9.6 YTableItem
 
 A table row. Extends `YTreeItem` and holds a list of `YTableCell`.

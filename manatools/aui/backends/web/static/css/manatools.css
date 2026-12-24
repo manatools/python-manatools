@@ -659,6 +659,14 @@ body {
     background: var(--mana-accent-light);
 }
 
+.mana-table-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: var(--mana-spacing-xs, 4px);
+    vertical-align: text-bottom;
+    object-fit: contain;
+}
+
 .mana-table-inner tr.mana-table-loading td {
     pointer-events: none;
 }

@@ -61,7 +61,9 @@ def build_right_multi_table(factory, table_widget):
     items = []
     for i in range(1, 7):
         itm = yui.YTableItem(f"Name {i}")
-        itm.addCells(f"Name {i}", f"Addr {i} Street", f"{10000+i}", f"Town {i}")
+        # first column carries a theme icon (ignored on ncurses)
+        itm.addCell(f"Name {i}", "user-home" if i % 2 else "folder")
+        itm.addCells(f"Addr {i} Street", f"{10000+i}", f"Town {i}")
         items.append(itm)
         table_widget.addItem(itm)
     return items
