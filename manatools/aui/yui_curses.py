@@ -708,6 +708,10 @@ class YWidgetFactoryCurses:
         """Create a gauge (a horizontal meter in a terminal)."""
         return YChartGaugeCurses(parent, label)
 
+    def createChartSegmentBar(self, parent, label: str = ""):
+        """Create a partition-map segment bar (one row of colored slots)."""
+        return YChartSegmentBarCurses(parent, label)
+
     def createMenuBar(self, parent):
         """Create a MenuBar widget (curses backend)."""
         return YMenuBarCurses(parent)
