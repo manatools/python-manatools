@@ -538,6 +538,10 @@ class YWidgetFactoryQt:
         """Create a gauge (radial dial) widget."""
         return YChartGaugeQt(parent, label)
 
+    def createChartSegmentBar(self, parent, label: str = ""):
+        """Create a partition-map segment bar widget."""
+        return YChartSegmentBarQt(parent, label)
+
     def createMenuBar(self, parent):
         """Create a MenuBar widget (Qt backend)."""
         return YMenuBarQt(parent)
