@@ -591,6 +591,10 @@ class YWidgetFactoryWeb:
         from .backends.web import YChartGaugeWeb
         return YChartGaugeWeb(parent, label)
 
+    def createChartSegmentBar(self, parent, label: str = ""):
+        from .backends.web import YChartSegmentBarWeb
+        return YChartSegmentBarWeb(parent, label)
+
     def createMenuBar(self, parent):
         from .backends.web import YMenuBarWeb
         return YMenuBarWeb(parent)
