@@ -374,7 +374,7 @@ from .yui_common import (
     # Base classes
     YWidget, YSingleChildContainerWidget, YSelectionWidget,
     YSimpleInputField, YItem, YTreeItem, YTableHeader, YTableItem, YTableCell,
-    YChartSlice, YChartBand,
+    YChartSlice, YChartBand, YChartSegment,
     # Events
     YEvent, YWidgetEvent, YKeyEvent, YMenuEvent, YTimeoutEvent, YCancelEvent,
     # Exceptions
@@ -393,7 +393,7 @@ __all__ = [
     'YChartLegendPosition', 'YChartBarOrientation',
     'YWidget', 'YSingleChildContainerWidget', 'YSelectionWidget', 
     'YSimpleInputField', 'YItem', 'YTreeItem', 'YTableHeader', 'YTableItem', 'YTableCell',
-    'YChartSlice', 'YChartBand',
+    'YChartSlice', 'YChartBand', 'YChartSegment',
     'YEvent', 'YWidgetEvent', 'YKeyEvent', 'YMenuEvent', 'YTimeoutEvent', 'YCancelEvent',
     'YUIException', 'YUIWidgetNotFoundException', 'YUINoDialogException', 'YUIInvalidWidgetException',
     'YMenuItem',
