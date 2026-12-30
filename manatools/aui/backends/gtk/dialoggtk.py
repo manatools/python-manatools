@@ -102,6 +102,9 @@ class YDialogGtk(YSingleChildContainerWidget):
         if not self._is_open:
             if not self._window:
                 self._create_backend_widget()
+            if (self._dialog_type == YDialogType.YMainDialog
+                    and yui_mod.YUI.application().fullScreen()):
+                self._window.fullscreen()
             # in Gtk4, show_all is not recommended; use present() or show
             try:
                 self._window.present()
@@ -774,6 +777,9 @@ class YDialogGtk(YSingleChildContainerWidget):
         themselves and anything they leave reaches _on_default_key_pressed.
         """
         try:
+            if keyval == Gdk.KEY_F11:
+                yui_mod.YUI.application().toggleFullScreen()
+                return True
             if keyval not in (Gdk.KEY_Return, Gdk.KEY_ISO_Enter, Gdk.KEY_KP_Enter):
                 return False
             mods = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK

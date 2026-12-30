@@ -39,6 +39,25 @@ This NCurses value is approximate because curses does not expose terminal font
 pixel dimensions. For Web it returns `None` because the browser viewport is
 not desktop screen geometry.
 
+### Full-screen mode
+
+`AppArgs` accepts `--full-screen` to request full-screen mode when the
+application starts. GTK 4 and Qt 6 apply the request to the main window;
+press **F11** to toggle it. Without the option, the window opens normally.
+For example, run `MUI_BACKEND=gtk python -m examples.full_screen --full-screen`
+from the project root.
+
+Ncurses already fills the terminal viewport, while web fills the browser
+viewport. Neither backend controls the host window: `setFullScreen()` and
+`toggleFullScreen()` are no-ops, and `fullScreen()` returns `False` because
+the host window state is unavailable. F11 is left to the terminal emulator
+or browser, subject to their own shortcuts and configuration.
+
+Applications can also control the state directly with
+`YUI.application().setFullScreen(True)` and
+`YUI.application().toggleFullScreen()`. See
+[`examples/full_screen.py`](../examples/full_screen.py) for a runnable example.
+
 ### NCurses shutdown
 
 For the NCurses backend, always call `ui.shutdown()` before the process exits to restore the terminal:

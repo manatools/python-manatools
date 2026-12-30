@@ -87,6 +87,7 @@ class YUIQt:
 class YApplicationQt:
     def __init__(self):
         self._application_title = "manatools Qt Application"
+        self._full_screen = False
         self._product_name = "manatools AUI Qt"
         self._icon_base_path = None
         self._icon = "manatools"  # default icon name
@@ -192,6 +193,31 @@ class YApplicationQt:
     def applicationTitle(self):
         """Get the application title."""
         return self._application_title
+
+    def setFullScreen(self, enabled: bool = True):
+        """Set full-screen mode on the active main window."""
+        self._full_screen = bool(enabled)
+        dialog = next(
+            (
+                dialog for dialog in reversed(YDialogQt._open_dialogs)
+                if dialog._dialog_type == YDialogType.YMainDialog
+                and dialog._qwidget is not None
+            ),
+            None,
+        )
+        if dialog is not None:
+            if self._full_screen:
+                dialog._qwidget.showFullScreen()
+            else:
+                dialog._qwidget.showNormal()
+
+    def fullScreen(self) -> bool:
+        """Return whether full-screen mode is enabled."""
+        return self._full_screen
+
+    def toggleFullScreen(self):
+        """Toggle full-screen mode."""
+        self.setFullScreen(not self._full_screen)
 
     @property
     def desktop_file_name(self) -> str:

@@ -183,6 +183,18 @@ class YApplicationCurses:
     def productName(self):
         return self._product_name
 
+    def setFullScreen(self, enabled: bool = True):
+        """Do nothing: the terminal owns its window's full-screen state."""
+        return
+
+    def fullScreen(self) -> bool:
+        """Return False: the terminal's window state is not available."""
+        return False
+
+    def toggleFullScreen(self):
+        """Do nothing: the terminal owns its window's full-screen state."""
+        return
+
     def setApplicationIcon(self, Icon):
         """Set the application icon."""
         self._icon = Icon

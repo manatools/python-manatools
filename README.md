@@ -8,6 +8,18 @@ One application source tree runs unchanged on any of the four backends: a single
 
 See the AUI API documentation for details: [manatools AUI API](docs/manatools_aui_api.md).
 
+Applications using `manatools.args.AppArgs` can start their GTK or Qt main
+window in full-screen mode with `--full-screen`; press **F11** to toggle it:
+
+```
+MUI_BACKEND=qt python -m examples.full_screen --full-screen
+MUI_BACKEND=gtk python -m examples.full_screen --full-screen
+```
+
+Without `--full-screen`, the example starts in a normal window. The ncurses
+and web backends fill the terminal and browser viewport, respectively; use
+the terminal emulator's or browser's own full-screen command.
+
 ## REQUIREMENTS
 
 ### Python >= 3.9
