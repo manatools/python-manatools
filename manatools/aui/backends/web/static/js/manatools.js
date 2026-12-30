@@ -438,6 +438,8 @@
         on('.mana-ychartbar [data-bar]', 'keydown', handleChartBarKey);
         on('.mana-ychartgauge [data-gauge]', 'click', handleChartGaugeClick);
         on('.mana-ychartgauge [data-gauge]', 'keydown', handleChartGaugeKey);
+        on('.mana-ychartsegmentbar [data-segment]', 'click', handleChartSegmentClick);
+        on('.mana-ychartsegmentbar [data-segment]', 'keydown', handleChartSegmentKey);
 
         initMenuBehavior(root);
 
@@ -665,6 +667,21 @@
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
         handleChartGaugeClick(event);
+    }
+
+    function handleChartSegmentClick(event) {
+        const el = event.currentTarget;
+        const chart = el.closest('.mana-ychartsegmentbar');
+        if (!chart || chart.classList.contains('mana-disabled')) return;
+        const index = parseInt(el.dataset.segment, 10);
+        if (isNaN(index)) return;
+        sendEvent({ type: 'event', widget_id: getWidgetId(chart), reason: 'Activated', data: { segment: index } });
+    }
+
+    function handleChartSegmentKey(event) {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        handleChartSegmentClick(event);
     }
 
     function handleMenuItemClick(event) {

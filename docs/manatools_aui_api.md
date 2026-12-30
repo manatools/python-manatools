@@ -1304,6 +1304,90 @@ degrees) it sits just above the baseline.
 Demo: `examples/chartgauge.py [web|qt|gtk|ncurses]`; headless checks:
 `tests/test_chartgauge_model_headless.py`, `tests/test_chartgauge_{web,qt,gtk,curses}_headless.py`.
 
+### 8.14g ChartSegmentBar
+
+```python
+factory.createChartSegmentBar(parent, label: str = "") -> YWidget
+```
+
+A partition-map style bar (as in GParted): one horizontal row of
+**segments** whose width is proportional to a weight, each with a frame in
+its own color, a lighter free area, a darker **used** area
+(`usedFraction`, 0..1 or `None` = unknown), its label drawn inside when it
+fits (`"\n"` splits lines) and a tooltip. The model and the layout math
+live in `YChartSegmentBarBase`, so all backends compute identical widths:
+no segment gets narrower than `minimumSegmentWidth()` (the freed space is
+redistributed over the others by weight; when even that does not fit the
+minimum shrinks so the bar never overflows). Stretchable horizontally
+only.
+
+Clicking a segment (Left/Right + Enter/Space on the keyboard) selects it
+(`selectedSegment()`) and posts a `YWidgetEvent` with reason `Activated`
+when `notify()` is on. The legend (one swatch + first label line per
+segment) is **Hidden by default** — labels live inside the segments;
+`setLegendPosition()` enables it.
+
+```python
+# title / legend (from YChartBase)
+w.setLabel(label: str)
+w.setLegendPosition(pos: YChartLegendPosition)   # default Hidden
+# segments (colors: "#rrggbb" or None = palette)
+w.addSegment(label, weight, color=None, usedFraction=None,
+             tooltip="", data=None) -> int       # weight > 0
+w.setSegments(segments)                  # YChartSegment or (label, weight[, color[,
+                                         #  usedFraction[, tooltip[, data]]]]) tuples;
+                                         # all validated first, one redraw, selection cleared
+w.segment(index)  -> YChartSegment       # read-only: label() weight() color()
+                                         #  usedFraction() tooltip() data()
+w.segmentCount()  -> int
+w.segmentColor(index) -> str             # color actually drawn
+w.removeSegment(index: int)
+w.deleteAllSegments()
+w.setSegmentLabel(index, label)
+w.setSegmentWeight(index, weight)        # > 0
+w.setSegmentColor(index, color | None)
+w.setSegmentUsedFraction(index, fraction | None)   # 0..1
+w.setSegmentTooltip(index, tooltip)
+# minimum width
+w.setMinimumSegmentWidth(w: int)         # backend units (px; scaled to cells on
+w.minimumSegmentWidth() -> int           #  ncurses); 0 = purely proportional; default 24
+# selection
+w.setSelectedSegment(index: int)         # -1 clears; no event posted
+w.selectedSegment() -> int               # -1 when nothing is selected
+```
+
+The tooltip of a segment is its label lines plus `used NN%` plus the
+custom tooltip. Invalid input raises like the other charts: `ValueError`
+(weight <= 0 or non-finite, fraction outside 0..1, negative minimum width,
+bad color), `TypeError` (number that is not a real number: `bool`, string,
+`None`; non-int width or index), `IndexError` (segment index out of
+range). Every setter redraws; on the web backend rapid changes are sent as
+one update and a selection change as an attribute-only update.
+
+```python
+bar = factory.createChartSegmentBar(vbox, "/dev/sda — 500 GiB")
+bar.setSegments([
+    ("sda1\next4 120 GiB", 120, "#3b6ea5", 0.72, "Mounted on /"),
+    ("free\n64 GiB", 64, "#999999", None, "Unallocated"),
+])
+bar.setNotify(True)
+...
+ev = dlg.waitForEvent()
+if ev.eventType() == yui.YEventType.WidgetEvent and ev.widget() == bar:
+    i = bar.selectedSegment()
+    status.setValue(f"Clicked: {bar.segment(i).label()}")
+```
+
+| Backend | Rendering |
+|---|---|
+| Qt | `QWidget` painted with `QPainter`: framed rectangles, translucent used area, label lines elided inside; tooltip per segment, else the help text |
+| GTK | `Gtk.DrawingArea` with cairo + PangoCairo, same layout as Qt |
+| NCurses | One row of bracketed colored slots `[label▓▓░░]`: the first label line cut to the slot, dark shade = used share, light shade = free; the selected slot's brackets are reversed; minimum width scaled px -> cells (~8 px/cell); fixed height; colors and glyphs per terminal: §8.14e |
+| Web | Flex row (`role="listbox"` of focusable `role="option"` divs): `flex-grow` = weight, `min-width` from the model, nested used-area div, `title` tooltips; clicks sent as `{segment: i}` |
+
+Demo: `examples/chartsegmentbar.py [web|qt|gtk|ncurses]`; headless checks:
+`tests/test_chartsegmentbar_model_headless.py`, `tests/test_chartsegmentbar_{web,qt,gtk,curses}_headless.py`.
+
 ### 8.15 LogView
 
 ```python

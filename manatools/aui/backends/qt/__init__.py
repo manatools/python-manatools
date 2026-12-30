@@ -19,6 +19,7 @@ from .htmlviewqt import YHtmlViewQt
 from .chartpieqt import YChartPieQt
 from .chartbarqt import YChartBarQt
 from .chartgaugeqt import YChartGaugeQt
+from .chartsegmentbarqt import YChartSegmentBarQt
 from .menubarqt import YMenuBarQt
 from .replacepointqt import YReplacePointQt
 from .intfieldqt import YIntFieldQt
@@ -55,6 +56,7 @@ __all__ = [
     "YChartPieQt",
     "YChartBarQt",
     "YChartGaugeQt",
+    "YChartSegmentBarQt",
     "YMenuBarQt",
     "YReplacePointQt",
     "YIntFieldQt",
