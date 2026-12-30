@@ -1031,6 +1031,11 @@ class YWidgetFactoryGtk:
         from .backends.gtk.chartgaugegtk import YChartGaugeGtk
         return YChartGaugeGtk(parent, label)
 
+    def createChartSegmentBar(self, parent, label: str = ""):
+        """Create a partition-map segment bar widget (GTK backend)."""
+        from .backends.gtk.chartsegmentbargtk import YChartSegmentBarGtk
+        return YChartSegmentBarGtk(parent, label)
+
     def createCheckBoxFrame(self, parent, label: str = "", checked: bool = False):
         """Create a CheckBox Frame widget."""
         return YCheckBoxFrameGtk(parent, label, checked)
