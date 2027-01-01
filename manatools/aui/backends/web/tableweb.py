@@ -1,7 +1,8 @@
 """Web backend Table implementation."""
 from ...yui_common import (YSelectionWidget, YTableHeader, YTableItem,
                             YAlignmentType, YWidgetEvent, YEventReason)
-from .commonweb import widget_attrs, escape_html, escape_attr, is_initial_render
+from .commonweb import (widget_attrs, escape_html, escape_attr, is_initial_render,
+                        resolve_image_src)
 
 class YTableWeb(YSelectionWidget):
     """Table view widget."""
@@ -161,6 +162,24 @@ class YTableWeb(YSelectionWidget):
             return ' style="text-align:right"'
         return ""
 
+    @staticmethod
+    def _cell_icon_html(cell, cache) -> str:
+        """Return the <img> markup for the icon of *cell*, or ''.
+
+        The image is decorative (the cell label follows it), hence the empty
+        alt.  loading="lazy" keeps rows hidden by pagination from fetching.
+        """
+        name = cell.iconName()
+        if not name:
+            return ''
+        html = cache.get(name)
+        if html is None:
+            src = resolve_image_src(name)
+            html = (f'<img class="mana-table-icon" src="{escape_attr(src)}"'
+                    f' alt="" loading="lazy">') if src else ''
+            cache[name] = html
+        return html
+
     def _render_rows_html(self) -> str:
         """Return the inner HTML of <tbody>: all <tr> rows, no wrapping tag.
 
@@ -168,6 +187,8 @@ class YTableWeb(YSelectionWidget):
         deferred row content via WebSocket after the browser connects.
         """
         rows = []
+        # icon name -> <img> markup: a file icon is read and encoded once per render
+        icons = {}
         for row_idx, row in enumerate(self._rows):
             sel_class = ' selected' if row in self._selected_items else ''
             cells = ''
@@ -181,7 +202,8 @@ class YTableWeb(YSelectionWidget):
                               f' data-row="{row_idx}" data-col="{i}"{checked_attr}>'
                               f'</td>')
                 else:
-                    cells += f'<td{align_style}>{escape_html(cell.label()) if cell else ""}</td>'
+                    icon = self._cell_icon_html(cell, icons) if cell else ''
+                    cells += f'<td{align_style}>{icon}{escape_html(cell.label()) if cell else ""}</td>'
             rows.append(f'<tr class="mana-table-row{sel_class}">{cells}</tr>')
         return ''.join(rows)
 

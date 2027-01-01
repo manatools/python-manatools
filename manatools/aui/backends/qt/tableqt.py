@@ -22,7 +22,7 @@ Sorting is handled inside _YTableModel.sort(), triggered by a header click.
 from PySide6 import QtWidgets, QtCore, QtGui
 import logging
 from ...yui_common import *
-from .commonqt import _install_context_menu_filter
+from .commonqt import _resolve_icon, _install_context_menu_filter
 
 
 class _YTableModel(QtCore.QAbstractTableModel):
@@ -39,10 +39,24 @@ class _YTableModel(QtCore.QAbstractTableModel):
         super().__init__(parent)
         # owner is the enclosing YTableQt; item list lives in owner._items.
         self._owner = owner
+        # icon name -> QIcon or None (see _icon())
+        self._icon_cache = {}
 
     # ------------------------------------------------------------------
     # QAbstractTableModel interface
     # ------------------------------------------------------------------
+
+    def _icon(self, icon_name):
+        """Return the QIcon for *icon_name*, or None.
+
+        data() is called for every repaint of a visible cell, so each name
+        is resolved once and the result (a miss included) is cached.
+        """
+        if not icon_name:
+            return None
+        if icon_name not in self._icon_cache:
+            self._icon_cache[icon_name] = _resolve_icon(icon_name)
+        return self._icon_cache[icon_name]
 
     def rowCount(self, parent: QtCore.QModelIndex = QtCore.QModelIndex()) -> int:
         """Return the number of rows.  Always 0 for child items (tree guard)."""
@@ -65,6 +79,7 @@ class _YTableModel(QtCore.QAbstractTableModel):
 
         Roles handled:
           DisplayRole      – cell text (empty string for checkbox columns)
+          DecorationRole   – cell icon (cell.iconName()), non-checkbox columns
           CheckStateRole   – Checked / Unchecked for checkbox columns
           TextAlignmentRole – alignment from YTableHeader.alignment()
           UserRole         – sort key (cell.sortKey()) if available
@@ -91,6 +106,14 @@ class _YTableModel(QtCore.QAbstractTableModel):
                 return cell.label() if cell is not None else ""
             except Exception:
                 return ""
+
+        if role == QtCore.Qt.DecorationRole:
+            if is_cb or cell is None:
+                return None
+            try:
+                return self._icon(cell.iconName())
+            except Exception:
+                return None
 
         if role == QtCore.Qt.CheckStateRole:
             if not is_cb:

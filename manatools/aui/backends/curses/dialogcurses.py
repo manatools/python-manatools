@@ -873,6 +873,7 @@ class YDialogCurses(YSingleChildContainerWidget):
                 self._post_event(YCancelEvent())
                 break
             except Exception:
+                self._logger.exception("Error processing ncurses dialog event")
                 time.sleep(0.05)
 
         if self._event_result is None:

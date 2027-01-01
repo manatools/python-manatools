@@ -1,24 +1,14 @@
 """Web backend Image implementation."""
 import os
-import re
 import base64
 import mimetypes
 import logging
 from ...yui_common import (YWidget, YUIDimension, check_bool, check_dimension,
                            check_image_name, looks_like_file_path)
-from .commonweb import widget_attrs, escape_attr, schedule_update_if_open
+from .commonweb import (widget_attrs, escape_attr, schedule_update_if_open,
+                        resolve_image_src, MAX_INLINE_IMAGE_BYTES)
 
 logger = logging.getLogger("manatools.aui.web.YImageWeb")
-
-# Matches bare XDG icon names (no path separators, no extension required).
-_ICON_NAME_RE = re.compile(r'^[a-zA-Z0-9_\-]+$')
-
-# A file is inlined in the page as a data URI, so its bytes are carried by
-# every render and by every update pushed to every connected page (base64
-# costs a third more).  Past this size the image is dropped, as the sanitizer
-# does with inline mail images: the page stays usable instead of stalling.
-MAX_INLINE_IMAGE_BYTES = 8 * 1024 * 1024
-
 
 class YImageWeb(YWidget):
     """Image display widget."""
@@ -115,23 +105,15 @@ class YImageWeb(YWidget):
     def _try_resolve(self, filename: str) -> str:
         if not filename:
             return ""
-
-        # Already a URL or data URI — use directly.
-        if filename.startswith(('http://', 'https://', 'data:')):
-            return filename
-
-        # Filesystem path → inline as base64 data URI.
-        if looks_like_file_path(filename):
+        # A file path goes through _inline_file: the per-widget cache saves
+        # re-reading and re-encoding the same file on every pushed update.
+        if (not filename.startswith(('http://', 'https://', 'data:'))
+                and looks_like_file_path(filename)):
             if os.path.isfile(filename):
                 return self._inline_file(filename)
             return ""
-
-        # Bare icon name (strip extension if present, e.g. "manafirewall.png" → "manafirewall").
-        name = os.path.splitext(filename)[0] if "." in filename else filename
-        if _ICON_NAME_RE.match(name):
-            return f"/icon/{name}"
-
-        return ""
+        # URLs, data URIs and bare icon names: the shared loader.
+        return resolve_image_src(filename)
 
     def _inline_file(self, filename: str) -> str:
         """Return *filename* as a data URI, '' when it is too large or unreadable.

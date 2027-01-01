@@ -19,6 +19,7 @@ from .htmlviewcurses import YHtmlViewCurses
 from .chartpiecurses import YChartPieCurses
 from .chartbarcurses import YChartBarCurses
 from .chartgaugecurses import YChartGaugeCurses
+from .chartsegmentbarcurses import YChartSegmentBarCurses
 from .menubarcurses import YMenuBarCurses
 from .replacepointcurses import YReplacePointCurses
 from .intfieldcurses import YIntFieldCurses
@@ -54,6 +55,7 @@ __all__ = [
     "YChartPieCurses",
     "YChartBarCurses",
     "YChartGaugeCurses",
+    "YChartSegmentBarCurses",
     "YMenuBarCurses",
     "YReplacePointCurses",
     "YIntFieldCurses",

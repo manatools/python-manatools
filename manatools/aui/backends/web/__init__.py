@@ -25,6 +25,7 @@ from .htmlviewweb import YHtmlViewWeb
 from .chartpieweb import YChartPieWeb
 from .chartbarweb import YChartBarWeb
 from .chartgaugeweb import YChartGaugeWeb
+from .chartsegmentbarweb import YChartSegmentBarWeb
 from .menubarweb import YMenuBarWeb
 from .replacepointweb import YReplacePointWeb
 from .checkboxframeweb import YCheckBoxFrameWeb
@@ -60,6 +61,7 @@ __all__ = [
     "YChartPieWeb",
     "YChartBarWeb",
     "YChartGaugeWeb",
+    "YChartSegmentBarWeb",
     "YMenuBarWeb",
     "YReplacePointWeb",
     "YCheckBoxFrameWeb",

@@ -102,6 +102,9 @@ class YDialogGtk(YSingleChildContainerWidget):
         if not self._is_open:
             if not self._window:
                 self._create_backend_widget()
+            if (self._dialog_type == YDialogType.YMainDialog
+                    and yui_mod.YUI.application().fullScreen()):
+                self._window.fullscreen()
             # in Gtk4, show_all is not recommended; use present() or show
             try:
                 self._window.present()
@@ -494,6 +497,38 @@ class YDialogGtk(YSingleChildContainerWidget):
             return False
         return True
 
+    def _window_min_size_cap(self, orientation):
+        """Upper bound for the window minimum size in one orientation.
+
+        On Wayland the measured minimum becomes the xdg_toplevel min_size;
+        GNOME's Mutter disables half-tiling when the minimum width exceeds
+        half the work area and maximizing when it exceeds the work area.
+        Capping the advertised minimum at half the monitor width and 90% of
+        the monitor height keeps both window-management features available
+        while the natural size (and set_default_size) still honours MinSize.
+        """
+        try:
+            display = Gdk.Display.get_default()
+            monitor = None
+            if self._window is not None:
+                surface = self._window.get_surface()
+                if surface is not None:
+                    monitor = display.get_monitor_at_surface(surface)
+            if monitor is None:
+                monitors = display.get_monitors()
+                if monitors is not None and monitors.get_n_items() > 0:
+                    monitor = monitors.get_item(0)
+            if monitor is not None:
+                geo = monitor.get_geometry()
+                if orientation == Gtk.Orientation.HORIZONTAL:
+                    return max(1, geo.width // 2)
+                return max(1, int(geo.height * 0.9))
+        except Exception:
+            self._logger.debug("Monitor geometry lookup failed", exc_info=True)
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return self._FALLBACK_WIDTH_PX
+        return self._FALLBACK_HEIGHT_PX
+
     def do_measure(self, orientation, for_size):
         """GTK4 virtual method for size measurement.
 
@@ -511,6 +546,10 @@ class YDialogGtk(YSingleChildContainerWidget):
                 margin = 20
                 minimum_size = int(cmin + margin)
                 natural_size = int(cnat + margin)
+                # Cap the advertised minimum so GNOME/Mutter on Wayland keeps
+                # half-tiling and maximizing enabled (issue #21); the window
+                # still opens at its natural/MinSize dimensions.
+                minimum_size = min(minimum_size, self._window_min_size_cap(orientation))
                 # Please do not remove next line: it is useful for debugging size measurement issues in different GTK versions/bindings.
                 #self._logger.debug(
                 #    "Dialog do_measure orientation=%s for_size=%s -> min=%s nat=%s",
@@ -774,6 +813,9 @@ class YDialogGtk(YSingleChildContainerWidget):
         themselves and anything they leave reaches _on_default_key_pressed.
         """
         try:
+            if keyval == Gdk.KEY_F11:
+                yui_mod.YUI.application().toggleFullScreen()
+                return True
             if keyval not in (Gdk.KEY_Return, Gdk.KEY_ISO_Enter, Gdk.KEY_KP_Enter):
                 return False
             mods = state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK

@@ -126,6 +126,18 @@ class YApplicationWeb:
     def applicationTitle(self):
         return self._application_title
 
+    def setFullScreen(self, enabled: bool = True):
+        """Do nothing: the browser owns its window's full-screen state."""
+        return
+
+    def fullScreen(self) -> bool:
+        """Return False: the browser's window state is not available."""
+        return False
+
+    def toggleFullScreen(self):
+        """Do nothing: the browser owns its window's full-screen state."""
+        return
+
     def setApplicationIcon(self, icon):
         self._icon = icon
 
@@ -648,6 +660,10 @@ class YWidgetFactoryWeb:
     def createChartGauge(self, parent, label: str = ""):
         from .backends.web import YChartGaugeWeb
         return YChartGaugeWeb(parent, label)
+
+    def createChartSegmentBar(self, parent, label: str = ""):
+        from .backends.web import YChartSegmentBarWeb
+        return YChartSegmentBarWeb(parent, label)
 
     def createMenuBar(self, parent):
         from .backends.web import YMenuBarWeb

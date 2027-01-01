@@ -26,6 +26,7 @@ class AppArgs :
             localedir = None
         translator = gettext.translation(strings_domain, localedir=localedir, fallback=True)
         tr = translator.gettext
+        _ = tr
 
         usage = '%%(prog)s [%s]' % tr('options')
         self.parser = argparse.ArgumentParser(prog=command, usage=usage)
@@ -43,6 +44,11 @@ class AppArgs :
         # Application arguments
         self.parser.add_argument('--locales-dir', nargs='?', help=tr('directory containing localization strings (developer only)'))
         self.parser.add_argument('--version',     help=tr('show application version and exit'), action='store_true')
+        self.parser.add_argument(
+            '--full-screen',
+            help=_('start in full-screen mode (toggle with F11)'),
+            action='store_true',
+        )
 
         self._args = None
 
@@ -61,4 +67,7 @@ class AppArgs :
                 os.environ['MUI_BACKEND'] = 'ncurses'
             elif self._args.qt:
                 os.environ['MUI_BACKEND'] = 'qt'
+            if self._args.full_screen:
+                from manatools.aui.yui import YUI
+                YUI.application().setFullScreen(True)
         return self._args
