@@ -368,7 +368,7 @@ def YUI_ensureUICreated():
 # Import common classes that are backend-agnostic
 from .yui_common import (
     # Enums
-    YUIDimension, YAlignmentType, YDialogType, YDialogColorMode,
+    YUIDimension, YAlignmentType, YDialogType, YDialogColorMode, YColorScheme,
     YEventType, YEventReason, YCheckBoxState, YButtonRole, YLogViewFocus,
     YChartLegendPosition, YChartBarOrientation,
     # Base classes
@@ -388,7 +388,7 @@ from .yui_common import (
 # Re-export everything for easy importing
 __all__ = [
     'YUI', 'YUI_ui', 'YUI_widgetFactory', 'YUI_app', 'YUI_application', 'YUI_yApp',
-    'YUIDimension', 'YAlignmentType', 'YDialogType', 'YDialogColorMode',
+    'YUIDimension', 'YAlignmentType', 'YDialogType', 'YDialogColorMode', 'YColorScheme',
     'YEventType', 'YEventReason', 'YCheckBoxState', 'YButtonRole', 'YLogViewFocus',
     'YChartLegendPosition', 'YChartBarOrientation',
     'YWidget', 'YSingleChildContainerWidget', 'YSelectionWidget', 

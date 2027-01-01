@@ -42,6 +42,7 @@
 
     function init() {
         console.log('ManaTools Web Client initializing...');
+        initColorScheme();
         connectWebSocket();
         attachEventListeners();
         initContextMenuListeners();
@@ -76,6 +77,7 @@
                     .filter(Boolean);
                 sendEvent({ type: 'ready', ctx_token: ctxToken, deferred: deferred });
                 reportViewportSize();
+                reportResolvedTheme();
             };
 
             ws.onmessage = function (event) {
@@ -153,6 +155,57 @@
     }
 
     // ============================================
+    // Color scheme (light / dark / system)
+    // ============================================
+
+    let themeRequested = null;   // 'light' | 'dark' | 'system'
+    const themeQuery = window.matchMedia
+        ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+    function themeSystemValue() {
+        return (themeQuery && themeQuery.matches) ? 'dark' : 'light';
+    }
+
+    // Fires on OS light/dark flips; only meaningful while following the system.
+    function handleThemeQueryChange() {
+        if (themeRequested !== 'system') return;
+        applyResolvedTheme(themeSystemValue());
+    }
+
+    // The server tracks the effective scheme (effectiveColorScheme()):
+    // report what this page resolved to after every resolution.
+    function reportResolvedTheme() {
+        const resolved = document.documentElement.dataset.bsTheme;
+        if (resolved !== 'light' && resolved !== 'dark') return;
+        sendEvent({ type: 'event', widget_id: '', reason: 'theme_resolved', data: { scheme: resolved } });
+    }
+
+    function applyResolvedTheme(resolved) {
+        document.documentElement.dataset.bsTheme = resolved;
+        reportResolvedTheme();
+    }
+
+    function applyColorScheme(scheme) {
+        if (scheme !== 'light' && scheme !== 'dark' && scheme !== 'system') return;
+        themeRequested = scheme;
+        if (themeQuery) {
+            // remove-then-add keeps the listener single however often this runs,
+            // and detaches it entirely while a scheme is forced.
+            themeQuery.removeEventListener('change', handleThemeQueryChange);
+            if (scheme === 'system') themeQuery.addEventListener('change', handleThemeQueryChange);
+        }
+        applyResolvedTheme(scheme === 'system' ? themeSystemValue() : scheme);
+    }
+
+    // The server renders the requested scheme into <html data-bs-theme="…">
+    // so the first paint is already right; "auto" (or anything unexpected)
+    // still needs resolving against the OS preference here.
+    function initColorScheme() {
+        const initial = document.documentElement.getAttribute('data-bs-theme');
+        applyColorScheme(initial === 'light' || initial === 'dark' ? initial : 'system');
+    }
+
+    // ============================================
     // Server → client messages
     // ============================================
 
@@ -184,6 +237,9 @@
                 break;
             case 'busy':
                 setBusy(message.state);
+                break;
+            case 'set_theme':
+                applyColorScheme(message.scheme);
                 break;
             case 'reload':
                 // A new root dialog: it brings its own title, menu bar and
