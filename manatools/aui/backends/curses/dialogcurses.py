@@ -130,10 +130,20 @@ class YDialogCurses(YDialogEventQueue, YSingleChildContainerWidget):
         YDialogCurses._current_dialog = self
         self._logger.debug("dialog opened; current_dialog set")
         
-        # Find first focusable widget
+        # Focus the first non-button focusable widget, so a dialog that pairs
+        # an input field with a default button starts typing in the field.
+        # The default button stays the Enter target either way (the event
+        # loop fires it when Enter goes unhandled); it only takes initial
+        # focus when nothing but buttons is focusable.
         focusable = self._find_focusable_widgets()
         if focusable:
-            self._focused_widget = self._default_button if self._default_button else focusable[0]
+            from .pushbuttoncurses import YPushButtonCurses
+            non_buttons = [w for w in focusable
+                           if not isinstance(w, YPushButtonCurses)]
+            if non_buttons:
+                self._focused_widget = non_buttons[0]
+            else:
+                self._focused_widget = self._default_button or focusable[0]
             self._focused_widget._focused = True
         
         # open() must be non-blocking (finalize and show). Event loop is
@@ -957,6 +967,7 @@ class YDialogCurses(YDialogEventQueue, YSingleChildContainerWidget):
                 self._post_event(YCancelEvent())
                 break
             except Exception:
+                self._logger.exception("Error processing ncurses dialog event")
                 time.sleep(0.05)
 
     def _activate_pushbutton_mnemonic(self, ch):

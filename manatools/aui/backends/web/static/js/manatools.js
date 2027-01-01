@@ -438,6 +438,8 @@
         on('.mana-ychartbar [data-bar]', 'keydown', handleChartBarKey);
         on('.mana-ychartgauge [data-gauge]', 'click', handleChartGaugeClick);
         on('.mana-ychartgauge [data-gauge]', 'keydown', handleChartGaugeKey);
+        on('.mana-ychartsegmentbar [data-segment]', 'click', handleChartSegmentClick);
+        on('.mana-ychartsegmentbar [data-segment]', 'keydown', handleChartSegmentKey);
 
         initMenuBehavior(root);
 
@@ -447,6 +449,11 @@
 
         document.removeEventListener('keydown', handleKeyDown);
         document.addEventListener('keydown', handleKeyDown);
+
+        // Table cell icons that fail to load are hidden.  'error' does not
+        // bubble, hence the capture-phase listener.
+        document.removeEventListener('error', handleTableIconError, true);
+        document.addEventListener('error', handleTableIconError, true);
 
         ctxMarkRows(root);
         initContextMenuListeners();
@@ -530,6 +537,13 @@
         const rowIndex = Array.from(row.parentElement.children).indexOf(row);
         row.classList.toggle('selected');
         sendEvent({ type: 'event', widget_id: getWidgetId(tableEl), reason: 'SelectionChanged', data: { selectedIndex: rowIndex } });
+    }
+
+    function handleTableIconError(event) {
+        const img = event.target;
+        if (img && img.classList && img.classList.contains('mana-table-icon')) {
+            img.style.display = 'none';
+        }
     }
 
     function handleTableRowDblClick(event) {
@@ -653,6 +667,21 @@
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
         handleChartGaugeClick(event);
+    }
+
+    function handleChartSegmentClick(event) {
+        const el = event.currentTarget;
+        const chart = el.closest('.mana-ychartsegmentbar');
+        if (!chart || chart.classList.contains('mana-disabled')) return;
+        const index = parseInt(el.dataset.segment, 10);
+        if (isNaN(index)) return;
+        sendEvent({ type: 'event', widget_id: getWidgetId(chart), reason: 'Activated', data: { segment: index } });
+    }
+
+    function handleChartSegmentKey(event) {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        handleChartSegmentClick(event);
     }
 
     function handleMenuItemClick(event) {

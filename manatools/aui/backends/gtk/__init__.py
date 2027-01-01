@@ -19,6 +19,7 @@ from .htmlviewgtk import YHtmlViewGtk
 from .chartpiegtk import YChartPieGtk
 from .chartbargtk import YChartBarGtk
 from .chartgaugegtk import YChartGaugeGtk
+from .chartsegmentbargtk import YChartSegmentBarGtk
 from .menubargtk import YMenuBarGtk
 from .replacepointgtk import YReplacePointGtk
 from .intfieldgtk import YIntFieldGtk
@@ -54,6 +55,7 @@ __all__ = [
     "YChartPieGtk",
     "YChartBarGtk",
     "YChartGaugeGtk",
+    "YChartSegmentBarGtk",
     "YMenuBarGtk",
     "YReplacePointGtk",
     "YIntFieldGtk",

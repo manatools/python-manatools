@@ -84,6 +84,7 @@ class YUIGtk:
 class YApplicationGtk:
     def __init__(self):
         self._application_title = "manatools GTK Application"
+        self._full_screen = False
         self._product_name = "manatools AUI Gtk"
         self._icon_base_path = None
         self._icon = "manatools"  # default icon name
@@ -221,6 +222,31 @@ class YApplicationGtk:
     def applicationTitle(self):
         """Get the application title."""
         return self._application_title
+
+    def setFullScreen(self, enabled: bool = True):
+        """Set full-screen mode on the active main window."""
+        self._full_screen = bool(enabled)
+        dialog = next(
+            (
+                dialog for dialog in reversed(YDialogGtk._open_dialogs)
+                if dialog._dialog_type == YDialogType.YMainDialog
+                and dialog._window is not None
+            ),
+            None,
+        )
+        if dialog is not None:
+            if self._full_screen:
+                dialog._window.fullscreen()
+            else:
+                dialog._window.unfullscreen()
+
+    def fullScreen(self) -> bool:
+        """Return whether full-screen mode is enabled."""
+        return self._full_screen
+
+    def toggleFullScreen(self):
+        """Toggle full-screen mode."""
+        self.setFullScreen(not self._full_screen)
     
     def setApplicationIcon(self, Icon):
         """Set application icon spec (theme name or path). If iconBasePath is set, prefer local file."""
@@ -1030,6 +1056,11 @@ class YWidgetFactoryGtk:
         """Create a gauge (radial dial) widget (GTK backend)."""
         from .backends.gtk.chartgaugegtk import YChartGaugeGtk
         return YChartGaugeGtk(parent, label)
+
+    def createChartSegmentBar(self, parent, label: str = ""):
+        """Create a partition-map segment bar widget (GTK backend)."""
+        from .backends.gtk.chartsegmentbargtk import YChartSegmentBarGtk
+        return YChartSegmentBarGtk(parent, label)
 
     def createCheckBoxFrame(self, parent, label: str = "", checked: bool = False):
         """Create a CheckBox Frame widget."""

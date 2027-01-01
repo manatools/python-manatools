@@ -642,6 +642,9 @@ class YDialogWeb(YDialogEventQueue, YSingleChildContainerWidget):
             if "gauge" in event_data and hasattr(widget, "_handle_gauge_click"):
                 widget._handle_gauge_click(event_data["gauge"])
                 return
+            if "segment" in event_data and hasattr(widget, "_handle_segment_click"):
+                widget._handle_segment_click(event_data["segment"])
+                return
             # Table row double click: same contract as the chart clicks.
             if "activatedIndex" in event_data and hasattr(widget, "_handle_row_activated"):
                 widget._handle_row_activated(event_data["activatedIndex"])

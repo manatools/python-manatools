@@ -659,6 +659,14 @@ body {
     background: var(--mana-accent-light);
 }
 
+.mana-table-icon {
+    width: 16px;
+    height: 16px;
+    margin-right: var(--mana-spacing-xs, 4px);
+    vertical-align: text-bottom;
+    object-fit: contain;
+}
+
 .mana-table-inner tr.mana-table-loading td {
     pointer-events: none;
 }
@@ -1655,4 +1663,141 @@ html, body {
     flex: 1;
     min-height: 0;
     min-width: 0;
+}
+/* ============================================
+   Chart Segment Bar (flex row, see chartsegmentbarweb.py)
+   ============================================ */
+
+.mana-ychartsegmentbar {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: var(--mana-spacing-xs);
+}
+
+.mana-chartsegmentbar-title {
+    font-weight: 600;
+}
+
+.mana-chartsegmentbar-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mana-spacing-xs);
+    min-width: 0;
+}
+
+.mana-ychartsegmentbar.mana-chartsegmentbar-legend-right .mana-chartsegmentbar-body {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--mana-spacing-md);
+}
+
+.mana-chartsegmentbar-bar {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 3.2rem;
+    gap: 2px;
+}
+
+.mana-chartsegmentbar-segment {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    border: 2px solid;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.mana-chartsegmentbar-segment:focus {
+    outline: 2px solid var(--mana-text-secondary);
+    outline-offset: 1px;
+}
+
+.mana-chartsegmentbar-segment.mana-chartsegmentbar-selected {
+    outline: 3px solid var(--mana-text-primary);
+    outline-offset: 1px;
+}
+
+.mana-chartsegmentbar-used {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.mana-chartsegmentbar-label {
+    position: relative;
+    font-size: 0.78rem;
+    line-height: 1.15;
+    text-align: center;
+    /* The segment background is always a light tint (_free_fill mixes the
+       color towards white), so the label stays dark in every theme. */
+    color: #212529;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 4px;
+    max-width: 100%;
+}
+
+.mana-chartsegmentbar-empty {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mana-text-secondary);
+    border: 1px dashed var(--mana-border-color);
+    border-radius: 3px;
+}
+
+.mana-chartsegmentbar-legend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--mana-spacing-md);
+}
+
+.mana-ychartsegmentbar.mana-chartsegmentbar-legend-right .mana-chartsegmentbar-legend {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    overflow: auto;
+    max-height: 100%;
+    flex: 0 1 auto;
+}
+
+.mana-chartsegmentbar-legend-row {
+    display: flex;
+    align-items: center;
+    gap: var(--mana-spacing-xs);
+    padding: 1px 4px;
+    white-space: nowrap;
+}
+
+.mana-chartsegmentbar-legend-row.mana-chartsegmentbar-selected {
+    background: var(--mana-bg-secondary);
+    border-radius: 3px;
+}
+
+.mana-chartsegmentbar-swatch {
+    width: 0.9em;
+    height: 0.9em;
+    flex: 0 0 auto;
+}
+
+.mana-ychartsegmentbar.mana-disabled {
+    opacity: 0.6;
+}
+
+.mana-ychartsegmentbar.mana-disabled .mana-chartsegmentbar-segment {
+    pointer-events: none;
+    cursor: default;
 }

@@ -117,7 +117,8 @@ assert not col2.get_expand()
 assert col0.get_resizable() and col1.get_resizable() and col2.get_resizable()
 list_item = Gtk.ListItem()
 table._factory_setup(list_item, 1)
-label = list_item.get_child()
+# the cell slot is a box holding icon + label (see _factory_setup)
+label = list_item.get_child()._lbl
 assert label.get_ellipsize() == Pango.EllipsizeMode.END
 """
     code, out, err = _run_isolated(script)

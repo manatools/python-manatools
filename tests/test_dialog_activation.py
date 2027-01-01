@@ -36,12 +36,15 @@ def test_open_dialog_activation_uses_backend_api(
     activation_calls = []
 
     if backend == "qt":
+        from PySide6.QtCore import Qt
         dialog._qwidget = SimpleNamespace(
-            showNormal=lambda: activation_calls.append("restore"),
+            isMinimized=lambda: True,
+            windowState=lambda: Qt.WindowState.WindowMinimized,
+            setWindowState=lambda state: activation_calls.append(("restore", state)),
             raise_=lambda: activation_calls.append("raise"),
             activateWindow=lambda: activation_calls.append("activate"),
         )
-        expected_calls = ["restore", "raise", "activate"]
+        expected_calls = [("restore", Qt.WindowState.WindowNoState), "raise", "activate"]
     elif backend == "gtk":
         dialog._window = SimpleNamespace(
             present=lambda: activation_calls.append("present")

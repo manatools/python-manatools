@@ -111,7 +111,11 @@ class YDialogQt(YDialogEventQueue, YSingleChildContainerWidget):
             if not self._qwidget:
                 self._create_backend_widget()
             
-            self._qwidget.show()
+            if (self._dialog_type == YDialogType.YMainDialog
+                    and yui_mod.YUI.application().fullScreen()):
+                self._qwidget.showFullScreen()
+            else:
+                self._qwidget.show()
             self._is_open = True
             # Center popup over the parent dialog (X11 only; on Wayland move() is a no-op).
             if self._dialog_type == YDialogType.YPopupDialog:
@@ -162,7 +166,10 @@ class YDialogQt(YDialogEventQueue, YSingleChildContainerWidget):
         """Restore and focus this dialog if it is open."""
         if not self._is_open or self._qwidget is None:
             return False
-        self._qwidget.showNormal()
+        if self._qwidget.isMinimized():
+            self._qwidget.setWindowState(
+                self._qwidget.windowState() & ~QtCore.Qt.WindowState.WindowMinimized
+            )
         self._qwidget.raise_()
         self._qwidget.activateWindow()
         return True
@@ -508,6 +515,12 @@ class YDialogQt(YDialogEventQueue, YSingleChildContainerWidget):
         
         self._backend_widget = self._qwidget
         self._qwidget.closeEvent = self._on_close_event
+        shortcut = QtGui.QShortcut(
+            QtGui.QKeySequence(QtCore.Qt.Key.Key_F11), self._qwidget
+        )
+        shortcut.setContext(QtCore.Qt.ShortcutContext.WindowShortcut)
+        shortcut.activated.connect(yui_mod.YUI.application().toggleFullScreen)
+        self._fullscreen_shortcut = shortcut
         # Use _set_backend_enabled instead of calling setEnabled() directly on
         # _backend_widget.  For YMainDialog, _set_backend_enabled only touches
         # centralWidget()/menuBar() and never disables the QMainWindow itself.

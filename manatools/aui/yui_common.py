@@ -2237,6 +2237,297 @@ class YChartGaugeBase(YChartBase):
         self._post_activated()
         return True
 
+class YChartSegment:
+    """One segment of a YChartSegmentBar: a label drawn inside the segment when it
+    fits (``"\\n"`` splits lines), a positive weight giving the proportional
+    width, an optional color (``"#rrggbb"``, None means "use the palette"),
+    the fraction of the segment that is used (None when unknown), a tooltip
+    and an application payload.
+
+    Read-only for applications: change segments through the YChartSegmentBar
+    setters so the bar redraws.
+    """
+
+    def __init__(self, label="", weight=1, color=None, usedFraction=None,
+                 tooltip="", data=None):
+        self._label = "" if label is None else str(label)
+        self._weight = YChartSegmentBarBase._check_weight(weight)
+        self._color = YChartBase._check_color(color)
+        self._used = YChartSegmentBarBase._check_fraction(usedFraction)
+        self._tooltip = "" if tooltip is None else str(tooltip)
+        self._data = data
+
+    def label(self) -> str:
+        return self._label
+
+    def weight(self) -> float:
+        return self._weight
+
+    def color(self):
+        """Custom color as ``"#rrggbb"``, or None when the palette is used."""
+        return self._color
+
+    def usedFraction(self):
+        """Used share of the segment in 0..1, or None when unknown."""
+        return self._used
+
+    def tooltip(self) -> str:
+        return self._tooltip
+
+    def data(self):
+        return self._data
+
+class YChartSegmentBarBase(YChartBase):
+    """Shared model of the YChartSegmentBar widget: a partition-map style bar.
+
+    One horizontal bar divided in segments whose width is proportional to
+    their weight, each framed in its own color with a lighter "used" area
+    inside and its label drawn inside when it fits (as in GParted's
+    partition map).  All the math lives here so every backend computes
+    identical widths:
+
+    - ``_segment_layout(total)`` -> ``[(x0, x1)]`` per segment, every one at
+      least ``minimumSegmentWidth()`` wide (shrunk when the bar is too
+      narrow for that);
+    - ``_segment_at(x, total)`` -> index hit test in the same units;
+    - ``_free_fill(i)`` -> the shared light shade of the free area.
+
+    Clicking a segment selects it (selectedSegment()) and posts a
+    YWidgetEvent with reason Activated (when notify() is on).
+
+    The legend (label + swatch per segment) is Hidden by default: labels
+    live inside the segments; setLegendPosition() enables it.
+    """
+
+    DEFAULT_MINIMUM_SEGMENT_WIDTH = 24   # backend units (pixels / scaled cells)
+    _FREE_MIX = 0.82                     # how far the free area moves to white
+
+    def __init__(self, parent=None, label: str = ""):
+        # Attributes first: addChild() on the parent may render us immediately.
+        self._segments = []
+        self._selected = -1
+        self._min_segment_width = self.DEFAULT_MINIMUM_SEGMENT_WIDTH
+        super().__init__(parent, label)
+        self._legend_position = YChartLegendPosition.Hidden
+        self.setStretchable(YUIDimension.YD_VERT, False)
+
+    def widgetClass(self):
+        return "YChartSegmentBar"
+
+    # -- validation ---------------------------------------------------------
+
+    @staticmethod
+    def _check_weight(weight) -> float:
+        weight = YChartBase._check_number(weight, False, "segment weight")
+        if weight <= 0:
+            raise ValueError(f"segment weight must be > 0, got {weight!r}")
+        return weight
+
+    @staticmethod
+    def _check_fraction(fraction):
+        if fraction is None:
+            return None
+        fraction = YChartBase._check_number(fraction, False, "used fraction")
+        if not 0.0 <= fraction <= 1.0:
+            raise ValueError(f"used fraction must be 0..1, got {fraction!r}")
+        return fraction
+
+    def _check_index(self, index) -> int:
+        return self._check_index_in(index, len(self._segments), "segment index")
+
+    # -- segments -----------------------------------------------------------
+
+    def addSegment(self, label, weight, color=None, usedFraction=None,
+                   tooltip="", data=None) -> int:
+        """Append a segment and return its index."""
+        self._segments.append(YChartSegment(label, weight, color, usedFraction,
+                                       tooltip, data))
+        self._chart_changed()
+        return len(self._segments) - 1
+
+    def setSegments(self, segments):
+        """Replace all segments at once (one redraw, selection cleared).
+
+        *segments* holds YChartSegment objects or ``(label, weight[, color[,
+        usedFraction[, tooltip[, data]]]])`` tuples.  Everything is
+        validated before the bar changes.
+        """
+        new = []
+        for s in segments or ():
+            new.append(s if isinstance(s, YChartSegment) else YChartSegment(*s))
+        self._segments = new
+        self._selected = -1
+        self._chart_changed()
+
+    def segment(self, index: int) -> YChartSegment:
+        return self._segments[self._check_index(index)]
+
+    def segmentCount(self) -> int:
+        return len(self._segments)
+
+    def removeSegment(self, index: int):
+        del self._segments[self._check_index(index)]
+        if self._selected == index:
+            self._selected = -1
+        elif self._selected > index:
+            self._selected -= 1
+        self._chart_changed()
+
+    def deleteAllSegments(self):
+        self._segments = []
+        self._selected = -1
+        self._chart_changed()
+
+    def setSegmentLabel(self, index: int, label):
+        s = self._segments[self._check_index(index)]
+        s._label = "" if label is None else str(label)
+        self._chart_changed()
+
+    def setSegmentWeight(self, index: int, weight):
+        s = self._segments[self._check_index(index)]
+        s._weight = self._check_weight(weight)
+        self._chart_changed()
+
+    def setSegmentColor(self, index: int, color):
+        """Set a custom ``"#rrggbb"`` color, or None to go back to the palette."""
+        s = self._segments[self._check_index(index)]
+        s._color = self._check_color(color)
+        self._chart_changed()
+
+    def setSegmentUsedFraction(self, index: int, fraction):
+        """Set the used share (0..1), or None when it is unknown."""
+        s = self._segments[self._check_index(index)]
+        s._used = self._check_fraction(fraction)
+        self._chart_changed()
+
+    def setSegmentTooltip(self, index: int, tooltip):
+        s = self._segments[self._check_index(index)]
+        s._tooltip = "" if tooltip is None else str(tooltip)
+        self._chart_changed()
+
+    def segmentColor(self, index: int) -> str:
+        """Color the segment is drawn with: custom one, else from PALETTE."""
+        s = self._segments[self._check_index(index)]
+        return s._color or self._palette_color(index)
+
+    # -- minimum width ------------------------------------------------------
+
+    def setMinimumSegmentWidth(self, width: int):
+        """Narrowest a segment may get, in backend units (pixels; scaled to
+        cells on ncurses); 0 = purely proportional.  Default 24."""
+        if isinstance(width, bool) or not isinstance(width, int):
+            raise TypeError("minimum segment width must be an int")
+        if width < 0:
+            raise ValueError(f"minimum segment width must be >= 0, got {width}")
+        self._min_segment_width = width
+        self._chart_changed()
+
+    def minimumSegmentWidth(self) -> int:
+        return self._min_segment_width
+
+    # -- selection ----------------------------------------------------------
+
+    def selectedSegment(self) -> int:
+        """Index of the selected (last clicked) segment, -1 if none."""
+        return self._selected
+
+    def setSelectedSegment(self, index: int):
+        """Highlight *index* (-1 clears) without posting an event."""
+        if index != -1:
+            self._check_index(index)
+        old, self._selected = self._selected, index
+        if old != index:
+            self._apply_selection(old)
+
+    # -- shared math --------------------------------------------------------
+
+    def _segment_layout(self, total: float, min_width=None) -> list:
+        """``[(x0, x1)]`` per segment across ``0..total`` backend units.
+
+        Widths are proportional to the weights, but no segment gets less
+        than *min_width* (default minimumSegmentWidth()); the space the
+        widened segments take is redistributed over the others by weight.
+        When even that does not fit, the minimum shrinks to ``total / n``
+        so the bar never overflows.
+        """
+        n = len(self._segments)
+        if n == 0 or total <= 0:
+            return [(0.0, 0.0)] * n
+        m = float(self._min_segment_width if min_width is None else min_width)
+        m = min(m, total / n)
+        widths = [None] * n          # pinned at the minimum, else None
+        free = list(range(n))
+        remaining = float(total)
+        # Pin every segment whose share falls under the minimum, widest
+        # remaining space first; each pass can push new segments under.
+        while free:
+            weight_sum = sum(self._segments[i]._weight for i in free)
+            share = {i: remaining * self._segments[i]._weight / weight_sum
+                     for i in free}
+            small = [i for i in free if share[i] < m]
+            if not small:
+                for i in free:
+                    widths[i] = share[i]
+                break
+            for i in small:
+                widths[i] = m
+                remaining -= m
+                free.remove(i)
+        x, layout = 0.0, []
+        for w in widths:
+            layout.append((x, x + w))
+            x += w
+        return layout
+
+    def _segment_at(self, x: float, total: float) -> int:
+        """Index of the segment at position *x* in ``0..total``, or -1."""
+        for i, (x0, x1) in enumerate(self._segment_layout(total)):
+            if x0 <= x < x1:
+                return i
+        return -1
+
+    def _segment_clicked(self, index) -> bool:
+        """Select the index-th segment and report it as activated."""
+        if not self.isEnabled():
+            return False
+        try:
+            index = int(index)
+        except (TypeError, ValueError):
+            return False
+        if not 0 <= index < len(self._segments):
+            return False
+        old, self._selected = self._selected, index
+        if old != index:
+            self._apply_selection(old)
+        self._post_activated()
+        return True
+
+    @staticmethod
+    def _mix(color: str, other: str, t: float) -> str:
+        """``"#rrggbb"`` blend of *color* towards *other* by ``t`` (0..1)."""
+        c = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+        o = [int(other[i:i + 2], 16) for i in (1, 3, 5)]
+        return "#" + "".join(f"{round(a + (b - a) * t):02x}" for a, b in zip(c, o))
+
+    def _free_fill(self, index: int) -> str:
+        """Light shade of the segment color filling the free area."""
+        return self._mix(self.segmentColor(index), "#ffffff", self._FREE_MIX)
+
+    def _segment_tooltip(self, index: int) -> str:
+        """Hover text: the label lines, "used NN%" and the custom tooltip."""
+        s = self._segments[self._check_index(index)]
+        lines = [s._label] if s._label else []
+        if s._used is not None:
+            lines.append(f"used {s._used * 100:.0f}%")
+        if s._tooltip:
+            lines.append(s._tooltip)
+        return "\n".join(lines)
+
+    def _legend_rows(self) -> list:
+        """Legend rows as ``(index, first label line, color)``."""
+        return [(i, s._label.split("\n", 1)[0], self.segmentColor(i))
+                for i, s in enumerate(self._segments)]
+
 class YItem:
     def __init__(self, label, selected=False, icon_name=""):
         self._label = label
