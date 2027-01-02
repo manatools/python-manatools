@@ -115,6 +115,17 @@ class _YTableModel(QtCore.QAbstractTableModel):
             except Exception:
                 return None
 
+        if role == QtCore.Qt.FontRole:
+            # bold rows (YTableItem.setBold, e.g. unread mail)
+            try:
+                if it.bold():
+                    font = QtGui.QFont()
+                    font.setBold(True)
+                    return font
+            except Exception:
+                pass
+            return None
+
         if role == QtCore.Qt.CheckStateRole:
             if not is_cb:
                 return None

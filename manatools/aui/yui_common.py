@@ -2656,6 +2656,7 @@ class YTableItem(YTreeItem):
     def __init__(self, label: str = "", parent: Optional["YTreeItem"] = None, is_open: bool = False, icon_name: str = ""):
         super().__init__(label, parent, False, is_open, icon_name)
         self._cells = []  # list of YTableCell
+        self._bold = False
 
     def addCell(self, cell_or_label, icon_name: str = "", sort_key: str = ""):
         """Add a cell instance or create one from label/icon/sort_key.
@@ -2724,6 +2725,16 @@ class YTableItem(YTreeItem):
     def hasIconName(self, index: int = 0):
         c = self.cell(index)
         return c.hasIconName() if c is not None else False
+
+    def setBold(self, bold: bool = True):
+        """Render the whole row in a bold font (e.g. an unread mail row)."""
+        if not isinstance(bold, bool):
+            raise TypeError(
+                f"setBold expects a bool, got {type(bold).__name__}")
+        self._bold = bold
+
+    def bold(self) -> bool:
+        return self._bold
 
     def debugLabel(self):
         return f"{super().debugLabel()}[cells={self.cellCount()}]"

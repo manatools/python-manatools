@@ -323,6 +323,11 @@ class YTableCurses(YSelectionWidget):
                         marker = "[ ] "
                     row_text = marker + row_text
                 attr = curses.A_NORMAL
+                try:
+                    if it.bold():       # bold rows (YTableItem.setBold)
+                        attr |= curses.A_BOLD
+                except Exception:
+                    pass
                 if not self.isEnabled():
                     attr |= curses.A_DIM
                 if self._focused and row_idx == self._hover_row and self.isEnabled():

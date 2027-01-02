@@ -191,6 +191,11 @@ class YTableWeb(YSelectionWidget):
         icons = {}
         for row_idx, row in enumerate(self._rows):
             sel_class = ' selected' if row in self._selected_items else ''
+            try:
+                if row.bold():          # bold rows (YTableItem.setBold)
+                    sel_class += ' mana-table-bold'
+            except Exception:
+                pass
             cells = ''
             for i in range(row.cellCount()):
                 cell = row.cell(i)

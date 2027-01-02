@@ -561,6 +561,18 @@ class YTableGtk(YSelectionWidget):
                 pass
             txt = cell.label() if cell is not None else ""
             child._lbl.set_text(txt if txt is not None else "")
+            # bold rows (YTableItem.setBold, e.g. unread mail); slots are
+            # recycled, so the attribute must also be cleared
+            bold = False
+            try:
+                bold = bool(item.bold())
+            except Exception:
+                pass
+            attrs = None
+            if bold:
+                attrs = Pango.AttrList()
+                attrs.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+            child._lbl.set_attributes(attrs)
             self._bind_cell_image(child._img, cell)
 
     def _cell_image(self, icon_name):

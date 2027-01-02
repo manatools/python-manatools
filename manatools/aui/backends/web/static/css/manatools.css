@@ -667,6 +667,11 @@ body {
     object-fit: contain;
 }
 
+/* Bold rows (YTableItem.setBold, e.g. unread mail) */
+.mana-table-inner tr.mana-table-bold td {
+    font-weight: bold;
+}
+
 .mana-table-inner tr.mana-table-loading td {
     pointer-events: none;
 }
